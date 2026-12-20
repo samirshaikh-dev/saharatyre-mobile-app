@@ -1,0 +1,24 @@
+Build the MVP of **SaharaTyre Mobile** using React Native (Expo, TypeScript) with a strict **user-first, zero-reading-required UI** for hyper-local **Bike & Scooty tyre inquiries in Vapi**.
+
+### Core Product & Scope Rules
+- **MVP Focus:** Bike & Scooty tyres ONLY (do NOT add Car, SUV, or Truck tabs yet).
+- **No bloat:** NO in-app payments, NO maps/GPS geofencing, NO delivery zone polygons, NO login walls, NO WhatsApp Business API.
+- **Data source:** Fetch from a Next.js API (`GET /api/tyres?vehicleType=bike,scooty` with fallback/seed mock data so it runs immediately) and cache locally in AsyncStorage with a "Cached Vapi prices" indicator when offline.
+- **Support optional quote pricing:** If `price` is null/0, render an "Ask Price" badge instead of ₹0.
+- **Hub-aware WhatsApp handoff:** Let users choose Hub 1 (**Char Rasta, Phase 1 GIDC** -> `919377158216`) or Hub 2 (**J-Type Road** -> `917490052234`), pick one-tap Vapi area chips (`Chala`, `GIDC`, `Gunjan`, `NH-48`), and open a pre-filled `https://wa.me/<digits>?text=...` link via `expo-linking`.
+
+### User-First UI & Ethical Dopamine Rules (DESIGN.md v2.0)
+- **Outdoor Vapi legibility:** High-contrast light-first surfaces; NO translucent glass blur over tyre photos or scrolling lists.
+- **Color tokens:** Warm light canvas (`#F7F8FA`), solid white cards (`#FFFFFF`), ink/primary (`#14171A`), Sahara terracotta accent (`#E05A1E`), green ready-stock indicator (`#15803D`), distinct high-contrast WhatsApp CTA.
+- **Visual-first scanning:** Big picture tiles (**All 2W**, **Bike**, **Scooty**), bold tabular-nums INR prices (`₹`) and size codes (e.g., `90/90-12`, `100/90-17`), simple condition pill (`New` / `Tested Used`), and **56px minimum tap targets**.
+- **Ethical micro-rewards:** Subtle haptic/scale feedback on `+ Add`, live bag count & savings pill in the docked bottom bar, a real progress bar (only when fitting perk applies), "Last Pick" quick chip from local storage, and NO fake countdowns or fake low-stock timers.
+
+### Screen Budget (2 Core Screens + 1 Lightweight Sheet)
+1. **CatalogScreen (`src/screens/CatalogScreen.tsx`):** Top bar with SaharaTyre mark, hub pill, and voice-search mic placeholder; 2W visual filter tiles + Last Pick chip; spacious tyre cards (photo, size, condition, ready dot, huge price, `+ Add`); docked bottom inquiry bar.
+2. **TyreDetailSheet (`src/components/TyreDetailSheet.tsx`):** Modal/bottom sheet on photo/details tap showing tread image, front/rear + tubeless tags, fitting add-on toggle, collapsed technical specs (DOT/CPKM), and qty stepper.
+3. **InquiryScreen (`src/screens/InquiryScreen.tsx`):** Selected items with `− / +` steppers, estimated ₹ total, Hub 1 vs. Hub 2 selector, Vapi area chips, short "Confirmed on WhatsApp" note, and primary "Send Inquiry on WhatsApp" button.
+
+### Deliverables
+- Scaffold `src/theme/colors.ts`, `src/types/tyre.ts`, `src/services/tyreApi.ts` (with cache fallback), `src/utils/whatsapp.ts`, and the 3 UI components above.
+- Include realistic seeded Bike & Scooty tyre data (MRF, TVS Eurogrip, CEAT, Apollo) and unit-testable message formatting.
+- Keep code modular, clean, and ready to wire to the Next.js `/api/tyres` backend.

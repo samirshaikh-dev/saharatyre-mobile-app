@@ -1,5 +1,5 @@
-import { HomeScreen } from "@/features/home";
+import { CatalogScreen } from "@/screens/CatalogScreen";
 
 export default function IndexRoute() {
-  return <HomeScreen />;
+  return <CatalogScreen />;
 }

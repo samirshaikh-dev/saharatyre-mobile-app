@@ -1,2 +1,1 @@
-// Export global state stores/providers from here.
-export {};
+export { InquiryProvider, useInquiry } from "./InquiryContext";

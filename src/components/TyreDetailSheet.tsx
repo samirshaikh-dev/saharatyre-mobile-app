@@ -1,0 +1,596 @@
+import { Image } from "expo-image";
+import { useState } from "react";
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { AppIcon } from "@/components/ui/AppIcon";
+import { PrimaryButton } from "@/components/ui/PrimaryButton";
+import { StatusPill } from "@/components/ui/StatusPill";
+import {
+  DEFAULT_FITTING_FEE_INR,
+  FREE_FITTING_TYRE_THRESHOLD,
+} from "@/constants/hubs";
+import { useTheme } from "@/hooks";
+import { radius, spacing, touchTarget, typography } from "@/theme";
+import type { Tyre, TyrePosition } from "@/types/tyre";
+import { triggerLightHaptic, triggerSelectionHaptic } from "@/utils/haptics";
+import { formatINR, hasFixedPrice } from "@/utils/whatsapp";
+
+interface TyreDetailSheetProps {
+  tyre: Tyre | null;
+  quantity: number;
+  includeFitting: boolean;
+  qualifiesForFreeFitting: boolean;
+  onClose: () => void;
+  onUpdateItem: (tyre: Tyre, quantity: number, includeFitting: boolean) => void;
+}
+
+function getPositionLabel(position: TyrePosition): string {
+  switch (position) {
+    case "front":
+      return "Front";
+    case "rear":
+      return "Rear";
+    case "front_rear":
+      return "Front / Rear";
+  }
+}
+
+export function TyreDetailSheet(props: TyreDetailSheetProps) {
+  if (!props.tyre) return null;
+  return <TyreDetailSheetInner key={props.tyre.id} {...props} tyre={props.tyre} />;
+}
+
+interface TyreDetailSheetInnerProps extends Omit<TyreDetailSheetProps, "tyre"> {
+  tyre: Tyre;
+}
+
+function TyreDetailSheetInner({
+  tyre,
+  quantity,
+  includeFitting,
+  qualifiesForFreeFitting,
+  onClose,
+  onUpdateItem,
+}: TyreDetailSheetInnerProps) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const [specsExpanded, setSpecsExpanded] = useState(false);
+  const [localFitting, setLocalFitting] = useState(includeFitting);
+
+  const isPriced = hasFixedPrice(tyre);
+  const fittingFee = tyre.fittingFee ?? DEFAULT_FITTING_FEE_INR;
+  const specs = tyre.specs;
+
+  const handleToggleFitting = (nextValue: boolean) => {
+    triggerSelectionHaptic();
+    setLocalFitting(nextValue);
+    if (quantity > 0) {
+      onUpdateItem(tyre, quantity, nextValue);
+    }
+  };
+
+  const handleIncrement = () => {
+    triggerLightHaptic();
+    onUpdateItem(tyre, Math.min(quantity + 1, 10), localFitting);
+  };
+
+  const handleDecrement = () => {
+    triggerLightHaptic();
+    onUpdateItem(tyre, Math.max(quantity - 1, 0), localFitting);
+  };
+
+  const handleAddFirst = () => {
+    onUpdateItem(tyre, 1, localFitting);
+  };
+
+  return (
+    <Modal
+      visible={Boolean(tyre)}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+      statusBarTranslucent
+    >
+      <View style={styles.backdrop}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+          accessibilityLabel="Close tyre details"
+        />
+
+        <View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: colors.surface,
+              paddingBottom: Math.max(insets.bottom, spacing.lg),
+            },
+          ]}
+        >
+          {/* Sheet Handle & Header */}
+          <View style={styles.handleWrap}>
+            <View
+              style={[styles.handle, { backgroundColor: colors.border }]}
+            />
+          </View>
+
+          <View style={styles.headerRow}>
+            <View style={styles.headerTitleWrap}>
+              <Text style={[typography.title, { color: colors.text }]}>
+                {tyre.brand} {tyre.model}
+              </Text>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>
+                {tyre.popularFitment ??
+                  (tyre.vehicleType === "bike" ? "Bike Tyre" : "Scooty Tyre")}
+              </Text>
+            </View>
+            <Pressable
+              onPress={onClose}
+              accessibilityRole="button"
+              accessibilityLabel="Close details"
+              style={[
+                styles.closeButton,
+                { backgroundColor: colors.backgroundSubtle },
+              ]}
+            >
+              <AppIcon name="close" size={22} color={colors.text} />
+            </Pressable>
+          </View>
+
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.scrollContent}
+          >
+            {/* Tread Preview */}
+            <View
+              style={[
+                styles.treadHero,
+                { backgroundColor: colors.backgroundSubtle },
+              ]}
+            >
+              {tyre.imageUrl ? (
+                <Image
+                  source={{ uri: tyre.imageUrl }}
+                  style={styles.heroImage}
+                  contentFit="cover"
+                />
+              ) : (
+                <View style={styles.heroPlaceholder}>
+                  <AppIcon name="tire" size={76} color={colors.text} />
+                  <Text
+                    style={[
+                      typography.specPill,
+                      { color: colors.primary, marginTop: spacing.xs },
+                    ]}
+                  >
+                    {tyre.size}
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            {/* Tags Row: Size, Front/Rear, Tubeless, Condition */}
+            <View style={styles.tagsRow}>
+              <View
+                style={[
+                  styles.sizeTag,
+                  { backgroundColor: colors.backgroundSubtle },
+                ]}
+              >
+                <Text style={[typography.specPill, { color: colors.text }]}>
+                  {tyre.size}
+                </Text>
+              </View>
+              <StatusPill label={getPositionLabel(tyre.position)} tone="neutral" />
+              <StatusPill
+                label={tyre.tubeless ? "Tubeless" : "Tube-Type"}
+                tone="primary"
+              />
+              <StatusPill
+                label={tyre.condition === "used" ? "Tested Used" : "New"}
+                tone={tyre.condition === "used" ? "warning" : "success"}
+              />
+            </View>
+
+            {/* Price Row */}
+            <View
+              style={[
+                styles.priceCard,
+                {
+                  backgroundColor: colors.background,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <View>
+                <Text style={[typography.caption, { color: colors.textMuted }]}>
+                  Vapi Shop Price
+                </Text>
+                {isPriced ? (
+                  <Text style={[typography.priceHero, { color: colors.text }]}>
+                    {formatINR(tyre.price as number)}
+                  </Text>
+                ) : (
+                  <View style={styles.askPricePad}>
+                    <StatusPill label="Ask Price" tone="primary" />
+                  </View>
+                )}
+              </View>
+              <StatusPill
+                label={tyre.inStock ? "Ready in Vapi" : "Out of Stock"}
+                tone={tyre.inStock ? "success" : "neutral"}
+                showDot={tyre.inStock}
+              />
+            </View>
+
+            {/* Fitting Add-On Toggle */}
+            <Pressable
+              onPress={() => handleToggleFitting(!localFitting)}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: localFitting }}
+              style={[
+                styles.fittingRow,
+                {
+                  backgroundColor: localFitting
+                    ? colors.accentSoft
+                    : colors.background,
+                  borderColor: localFitting ? colors.primary : colors.border,
+                },
+              ]}
+            >
+              <View style={styles.fittingLeft}>
+                <AppIcon
+                  name="wrench-outline"
+                  size={22}
+                  color={colors.primary}
+                />
+                <View style={styles.fittingTextWrap}>
+                  <Text
+                    style={[
+                      typography.bodyMedium,
+                      { color: colors.text },
+                    ]}
+                  >
+                    Shop Fitting Add-On
+                  </Text>
+                  <Text style={[typography.caption, { color: colors.textMuted }]}>
+                    {qualifiesForFreeFitting
+                      ? "Free with 2+ tyres in Vapi"
+                      : `+${formatINR(fittingFee)} per tyre (Free on ${FREE_FITTING_TYRE_THRESHOLD}+ tyres)`}
+                  </Text>
+                </View>
+              </View>
+              <Switch
+                value={localFitting}
+                onValueChange={handleToggleFitting}
+                trackColor={{ false: colors.border, true: colors.primary }}
+                thumbColor={colors.onPrimary}
+              />
+            </Pressable>
+
+            {/* Collapsed Technical Specs (DOT / CPKM) */}
+            {specs ? (
+              <View
+                style={[
+                  styles.specsBox,
+                  {
+                    backgroundColor: colors.background,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <Pressable
+                  onPress={() => {
+                    triggerSelectionHaptic();
+                    setSpecsExpanded((prev) => !prev);
+                  }}
+                  accessibilityRole="button"
+                  style={styles.specsHeader}
+                >
+                  <View style={styles.specsTitleRow}>
+                    <AppIcon
+                      name="shield-check-outline"
+                      size={18}
+                      color={colors.textMuted}
+                    />
+                    <Text
+                      style={[typography.bodyMedium, { color: colors.text }]}
+                    >
+                      Technical Specs (DOT / CPKM)
+                    </Text>
+                  </View>
+                  <AppIcon
+                    name={specsExpanded ? "chevron-up" : "chevron-down"}
+                    size={22}
+                    color={colors.textMuted}
+                  />
+                </Pressable>
+
+                {specsExpanded ? (
+                  <View
+                    style={[
+                      styles.specsBody,
+                      { borderTopColor: colors.border },
+                    ]}
+                  >
+                    {specs.dotCode ? (
+                      <SpecRow label="DOT Batch" value={specs.dotCode} />
+                    ) : null}
+                    {specs.cpkmEstimate ? (
+                      <SpecRow label="Est. CPKM" value={specs.cpkmEstimate} />
+                    ) : null}
+                    {specs.loadSpeedIndex ? (
+                      <SpecRow
+                        label="Load / Speed"
+                        value={specs.loadSpeedIndex}
+                      />
+                    ) : null}
+                    {specs.warranty ? (
+                      <SpecRow label="Warranty" value={specs.warranty} />
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+          </ScrollView>
+
+          {/* Bottom Quantity Stepper / Add Action */}
+          <View style={[styles.footer, { borderTopColor: colors.border }]}>
+            {quantity === 0 ? (
+              <PrimaryButton
+                label="+ Add to Inquiry"
+                icon="plus"
+                disabled={!tyre.inStock}
+                onPress={handleAddFirst}
+                style={styles.fullWidthBtn}
+              />
+            ) : (
+              <View style={styles.footerStepperRow}>
+                <View
+                  style={[
+                    styles.stepper,
+                    {
+                      backgroundColor: colors.accentSoft,
+                      borderColor: colors.primary,
+                    },
+                  ]}
+                >
+                  <Pressable
+                    onPress={handleDecrement}
+                    accessibilityRole="button"
+                    accessibilityLabel="Decrease quantity"
+                    style={styles.stepperBtn}
+                  >
+                    <AppIcon name="minus" size={22} color={colors.primary} />
+                  </Pressable>
+                  <Text
+                    style={[
+                      typography.specPill,
+                      styles.stepperQty,
+                      { color: colors.text },
+                    ]}
+                  >
+                    {quantity}
+                  </Text>
+                  <Pressable
+                    onPress={handleIncrement}
+                    accessibilityRole="button"
+                    accessibilityLabel="Increase quantity"
+                    style={styles.stepperBtn}
+                  >
+                    <AppIcon name="plus" size={22} color={colors.primary} />
+                  </Pressable>
+                </View>
+
+                <PrimaryButton
+                  label="Done"
+                  onPress={onClose}
+                  style={styles.doneBtn}
+                />
+              </View>
+            )}
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+function SpecRow({ label, value }: { label: string; value: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.specRow}>
+      <Text style={[typography.caption, { color: colors.textMuted }]}>
+        {label}
+      </Text>
+      <Text
+        style={[
+          typography.caption,
+          styles.specValue,
+          { color: colors.text },
+        ]}
+      >
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    justifyContent: "flex-end",
+    backgroundColor: "rgba(18, 16, 14, 0.55)",
+  },
+  sheet: {
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    maxHeight: "88%",
+    paddingHorizontal: spacing.md,
+  },
+  handleWrap: {
+    alignItems: "center",
+    paddingVertical: spacing.sm,
+  },
+  handle: {
+    width: 44,
+    height: 5,
+    borderRadius: radius.full,
+  },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  headerTitleWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  closeButton: {
+    width: touchTarget.minIcon,
+    height: touchTarget.minIcon,
+    borderRadius: radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  scrollContent: {
+    gap: spacing.md,
+    paddingBottom: spacing.md,
+  },
+  treadHero: {
+    width: "100%",
+    aspectRatio: 4 / 3,
+    maxHeight: 200,
+    borderRadius: radius.md,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroImage: {
+    width: "100%",
+    height: "100%",
+  },
+  heroPlaceholder: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tagsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  sizeTag: {
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: 5,
+    borderRadius: radius.sm,
+  },
+  priceCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  askPricePad: {
+    marginTop: 4,
+  },
+  fittingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    gap: spacing.sm,
+  },
+  fittingLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm + 2,
+    flex: 1,
+  },
+  fittingTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  specsBox: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  specsHeader: {
+    minHeight: touchTarget.minIcon,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  specsTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  specsBody: {
+    borderTopWidth: 1,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    gap: spacing.sm,
+  },
+  specRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: spacing.md,
+  },
+  specValue: {
+    fontWeight: "700",
+    textAlign: "right",
+    flexShrink: 1,
+  },
+  footer: {
+    borderTopWidth: 1,
+    paddingTop: spacing.md,
+  },
+  fullWidthBtn: {
+    width: "100%",
+  },
+  footerStepperRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm + 4,
+  },
+  stepper: {
+    minHeight: touchTarget.primaryCtaHeight,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  stepperBtn: {
+    width: touchTarget.minIcon,
+    height: touchTarget.primaryCtaHeight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepperQty: {
+    minWidth: 32,
+    textAlign: "center",
+  },
+  doneBtn: {
+    flex: 1,
+  },
+});
