@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   Pressable,
@@ -17,12 +18,16 @@ import { InquiryItemRow } from "@/features/inquiry/components/InquiryItemRow";
 import { VapiAreaChips } from "@/features/inquiry/components/VapiAreaChips";
 import { useTheme } from "@/hooks";
 import { useInquiry } from "@/store";
-import { radius, screenPadding, spacing, touchTarget, typography } from "@/theme";
+import { radius, screenPadding, spacing, tabularNums, touchTarget, typography } from "@/theme";
 import { triggerSuccessHaptic } from "@/utils/haptics";
 import { safeGoBack } from "@/utils/navigation";
 import { formatINR, openWhatsAppInquiry } from "@/utils/whatsapp";
 
-export function InquiryScreen() {
+interface InquiryScreenProps {
+  isTabScreen?: boolean;
+}
+
+export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const {
@@ -48,7 +53,11 @@ export function InquiryScreen() {
   }, []);
 
   const handleGoBack = () => {
-    safeGoBack("/");
+    if (isTabScreen) {
+      router.navigate("/(tabs)/index");
+      return;
+    }
+    safeGoBack("/(tabs)/index");
   };
 
   const handleSendWhatsApp = () => {
@@ -78,30 +87,51 @@ export function InquiryScreen() {
   return (
     <Screen edges={["top"]}>
       {/* Top Bar */}
-      <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <Pressable
-          onPress={handleGoBack}
-          accessibilityRole="button"
-          accessibilityLabel="Back to tyre catalog"
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: colors.surfaceScrim,
+            borderBottomColor: colors.border,
+          },
+        ]}
+      >
+        {!isTabScreen ? (
+          <Pressable
+            onPress={handleGoBack}
+            accessibilityRole="button"
+            accessibilityLabel="Back to tyre catalog"
+            style={[
+              styles.backButton,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <AppIcon name="arrow-left" size={22} color={colors.text} />
+          </Pressable>
+        ) : null}
+
+        <View
           style={[
-            styles.backButton,
-            { backgroundColor: colors.surface, borderColor: colors.border },
+            styles.headerCenter,
+            isTabScreen && styles.headerLeftAligned,
           ]}
         >
-          <AppIcon name="arrow-left" size={22} color={colors.text} />
-        </Pressable>
-
-        <View style={styles.headerCenter}>
           <Text style={[typography.title, { color: colors.text }]}>
-            Your Inquiry
+            Your Bag
           </Text>
-          <Text style={[typography.caption, { color: colors.textMuted }]}>
+          <Text
+            style={[
+              typography.caption,
+              tabularNums,
+              { color: colors.textMuted },
+            ]}
+          >
             {totals.totalTyres}{" "}
             {totals.totalTyres === 1 ? "tyre" : "tyres"} selected
           </Text>
         </View>
 
-        <View style={styles.headerSpacer} />
+        {!isTabScreen ? <View style={styles.headerSpacer} /> : null}
       </View>
 
       {items.length === 0 ? (
@@ -167,7 +197,13 @@ export function InquiryScreen() {
                 ) : null}
               </View>
 
-              <Text style={[typography.display, { color: colors.text }]}>
+              <Text
+                style={[
+                  typography.display,
+                  tabularNums,
+                  { color: colors.text },
+                ]}
+              >
                 {totals.estimatedTotal > 0
                   ? `${formatINR(totals.estimatedTotal)}${totals.hasQuoteOnlyItems ? " + quote" : ""}`
                   : "Quote on WhatsApp"}
@@ -255,7 +291,9 @@ export function InquiryScreen() {
               {
                 backgroundColor: colors.surfaceScrim,
                 borderTopColor: colors.border,
-                paddingBottom: Math.max(insets.bottom, spacing.md),
+                paddingBottom: isTabScreen
+                  ? spacing.sm + 4
+                  : Math.max(insets.bottom, spacing.md),
               },
             ]}
           >
@@ -266,7 +304,7 @@ export function InquiryScreen() {
               label={
                 handoffSuccess
                   ? "Opening WhatsApp…"
-                  : "Send Inquiry on WhatsApp"
+                  : "Send on WhatsApp"
               }
               onPress={handleSendWhatsApp}
             />
@@ -296,6 +334,9 @@ const styles = StyleSheet.create({
   },
   headerCenter: {
     alignItems: "center",
+  },
+  headerLeftAligned: {
+    alignItems: "flex-start",
   },
   headerSpacer: {
     width: touchTarget.minIcon,

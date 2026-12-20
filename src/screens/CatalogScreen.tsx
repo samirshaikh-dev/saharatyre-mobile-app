@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -20,8 +20,7 @@ import { CatalogHeader } from "@/features/catalog/components/CatalogHeader";
 import { FloatingBagBar } from "@/features/catalog/components/FloatingBagBar";
 import { TyreCard } from "@/features/catalog/components/TyreCard";
 import { VehicleFilterBar } from "@/features/catalog/components/VehicleFilterBar";
-import { useTheme } from "@/hooks";
-import { fetchTyres } from "@/services/tyreApi";
+import { useTheme, useTyres } from "@/hooks";
 import { useInquiry } from "@/store";
 import { radius, screenPadding, spacing, typography } from "@/theme";
 import type { Tyre, TyreDataSource, VehicleFilter } from "@/types/tyre";
@@ -74,11 +73,8 @@ export function CatalogScreen() {
     rememberVehicleFilter,
   } = useInquiry();
 
-  const [tyres, setTyres] = useState<Tyre[]>([]);
-  const [dataSource, setDataSource] = useState<TyreDataSource>("seed");
-  const [cachedAt, setCachedAt] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const { tyres, dataSource, cachedAt, loading, refreshing, refresh } =
+    useTyres();
   const [selectedFilter, setSelectedFilter] = useState<VehicleFilter | null>(
     null
   );
@@ -89,35 +85,6 @@ export function CatalogScreen() {
 
   // Auto-select the customer's last picked vehicle on open (Last Vehicle Memory)
   const activeFilter: VehicleFilter = selectedFilter ?? lastPickFilter ?? "all";
-
-  const handleRefresh = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      const result = await fetchTyres();
-      setTyres(result.tyres);
-      setDataSource(result.source);
-      setCachedAt(result.cachedAt);
-    } finally {
-      setRefreshing(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    void fetchTyres()
-      .then((result) => {
-        if (!active) return;
-        setTyres(result.tyres);
-        setDataSource(result.source);
-        setCachedAt(result.cachedAt);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const searchFilteredTyres = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -179,7 +146,7 @@ export function CatalogScreen() {
   }, []);
 
   const handleOpenInquiry = useCallback(() => {
-    router.push("./inquiry");
+    router.navigate("/(tabs)/bag");
   }, []);
 
   const renderSeparator = useCallback(() => <View style={styles.separator} />, []);
@@ -235,7 +202,7 @@ export function CatalogScreen() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={() => void handleRefresh()}
+            onRefresh={() => void refresh()}
             tintColor={colors.primary}
           />
         }
@@ -329,7 +296,11 @@ export function CatalogScreen() {
         renderItem={renderTyreItem}
       />
 
-      <FloatingBagBar totals={totals} onPressReview={handleOpenInquiry} />
+      <FloatingBagBar
+        totals={totals}
+        onPressReview={handleOpenInquiry}
+        withSafeAreaBottom={false}
+      />
 
       <TyreDetailSheet
         tyre={selectedTyre}

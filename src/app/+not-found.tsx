@@ -17,7 +17,7 @@ export default function NotFoundRoute() {
             Page not found
           </Text>
           <Link
-            href="/"
+            href="/(tabs)/index"
             replace
             style={[typography.body, styles.link, { color: colors.primary }]}
           >

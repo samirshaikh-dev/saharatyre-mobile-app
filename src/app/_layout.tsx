@@ -10,7 +10,7 @@ import { InquiryProvider } from "@/store";
 export { AppErrorBoundary as ErrorBoundary };
 
 export const unstable_settings = {
-  initialRouteName: "index",
+  initialRouteName: "(tabs)",
 };
 
 export default function RootLayout() {
@@ -20,8 +20,7 @@ export default function RootLayout() {
         <InquiryProvider>
           <StatusBar style="auto" />
           <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="index" />
-            <Stack.Screen name="inquiry" />
+            <Stack.Screen name="(tabs)" />
           </Stack>
         </InquiryProvider>
       </SafeAreaProvider>

@@ -1,5 +1,5 @@
 import { CatalogScreen } from "@/screens/CatalogScreen";
 
-export default function IndexRoute() {
+export default function TyresTabRoute() {
   return <CatalogScreen />;
 }
