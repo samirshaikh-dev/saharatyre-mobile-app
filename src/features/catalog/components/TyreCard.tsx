@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { memo } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -9,7 +10,7 @@ import Animated, {
 
 import { AppIcon } from "@/components/ui/AppIcon";
 import { useTheme } from "@/hooks";
-import { radius, typography } from "@/theme";
+import { radius, tabularNums, touchTarget, typography } from "@/theme";
 import type { Tyre } from "@/types/tyre";
 import { triggerLightHaptic } from "@/utils/haptics";
 import {
@@ -28,7 +29,7 @@ interface TyreCardProps {
 
 const AnimatedView = Animated.View;
 
-export function TyreCard({
+function TyreCardComponent({
   tyre,
   quantity,
   onPressDetails,
@@ -46,6 +47,10 @@ export function TyreCard({
   const isPriced = hasFixedPrice(tyre);
   const savings = getTyreSavingsPerUnit(tyre);
   const isAvailable = tyre.inStock;
+  const offerLabel =
+    savings > 0
+      ? `Save ${formatINR(savings)}`
+      : tyre.offerText?.trim() || null;
 
   const triggerPop = () => {
     if (reducedMotion) return;
@@ -76,19 +81,17 @@ export function TyreCard({
         {
           backgroundColor: colors.surface,
           borderColor: quantity > 0 ? colors.primary : colors.border,
-          opacity: isAvailable ? 1 : 0.65,
+          opacity: isAvailable ? 1 : 0.6,
         },
       ]}
     >
-      {/* Left: 112px Tyre Photo with corner stock dot */}
+      {/* Left: 112x112 square photo with corner stock dot */}
       <Pressable
         onPress={() => onPressDetails(tyre)}
+        disabled={!isAvailable}
         accessibilityRole="button"
         accessibilityLabel={`View details for ${tyre.size} ${tyre.brand} ${tyre.model}`}
-        style={[
-          styles.imageBox,
-          { backgroundColor: colors.backgroundSubtle },
-        ]}
+        style={[styles.imageBox, { backgroundColor: colors.backgroundSubtle }]}
       >
         {tyre.imageUrl ? (
           <Image
@@ -99,11 +102,10 @@ export function TyreCard({
           />
         ) : (
           <View style={styles.placeholderContent}>
-            <AppIcon name="tire" size={50} color={colors.text} />
+            <AppIcon name="tire" size={48} color={colors.text} />
           </View>
         )}
 
-        {/* Single stock dot badge in photo corner */}
         <View
           style={[
             styles.stockCornerPill,
@@ -135,19 +137,17 @@ export function TyreCard({
         </View>
       </Pressable>
 
-      {/* Right: Size Headline -> Brand -> Fits -> Price & +Add/Stepper */}
+      {/* Right: Size -> Brand & Model -> Fits -> Price + MRP/Save + Add/Stepper */}
       <View style={styles.rightCol}>
         <Pressable
           onPress={() => onPressDetails(tyre)}
+          disabled={!isAvailable}
           accessibilityRole="button"
           accessibilityLabel={`Specs for ${tyre.size} ${tyre.brand} ${tyre.model}`}
           style={styles.infoBlock}
         >
           <View style={styles.headlineRow}>
-            <Text
-              style={[typography.sizeHeadline, { color: colors.text }]}
-              numberOfLines={1}
-            >
+            <Text style={[typography.sizeHeadline, styles.sizeText, { color: colors.text }]}>
               {tyre.size}
             </Text>
             {tyre.condition === "used" ? (
@@ -186,43 +186,50 @@ export function TyreCard({
           )}
         </Pressable>
 
-        {/* Price + Savings + Compact Action on one row */}
+        {/* Price + MRP + Save tag + Add / Stepper */}
         <View style={styles.bottomRow}>
           <View style={styles.priceCol}>
             {isPriced ? (
               <>
-                <Text
-                  style={[typography.priceCard, { color: colors.text }]}
-                  numberOfLines={1}
-                >
-                  {formatINR(tyre.price as number)}
-                </Text>
-                {savings > 0 ? (
-                  <View style={styles.savingsRow}>
-                    <View
+                <View style={styles.priceTopRow}>
+                  <Text
+                    style={[
+                      typography.priceHero,
+                      styles.priceText,
+                      { color: colors.text },
+                    ]}
+                  >
+                    {formatINR(tyre.price as number)}
+                  </Text>
+                  {savings > 0 && tyre.mrp ? (
+                    <Text
                       style={[
-                        styles.savingsBadge,
-                        { backgroundColor: colors.savingsBg },
+                        styles.mrpText,
+                        tabularNums,
+                        { color: colors.textMuted },
                       ]}
                     >
-                      <Text
-                        style={[
-                          styles.savingsText,
-                          { color: colors.onSavings },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        Save {formatINR(savings)}
-                      </Text>
-                    </View>
-                    {tyre.mrp ? (
-                      <Text
-                        style={[styles.mrpText, { color: colors.textMuted }]}
-                        numberOfLines={1}
-                      >
-                        {formatINR(tyre.mrp)}
-                      </Text>
-                    ) : null}
+                      {formatINR(tyre.mrp)}
+                    </Text>
+                  ) : null}
+                </View>
+
+                {offerLabel ? (
+                  <View
+                    style={[
+                      styles.savingsBadge,
+                      { backgroundColor: colors.savingsBg },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.savingsText,
+                        tabularNums,
+                        { color: colors.onSavings },
+                      ]}
+                    >
+                      {offerLabel}
+                    </Text>
                   </View>
                 ) : (
                   <Text
@@ -255,9 +262,8 @@ export function TyreCard({
               <Pressable
                 onPress={handleAddPress}
                 disabled={!isAvailable}
-                hitSlop={4}
                 accessibilityRole="button"
-                accessibilityLabel={`Add ${tyre.size} ${tyre.brand} ${tyre.model} to inquiry`}
+                accessibilityLabel={`Add ${tyre.size} ${tyre.brand} ${tyre.model} to bag`}
                 style={({ pressed }) => [
                   styles.addButton,
                   {
@@ -270,9 +276,7 @@ export function TyreCard({
                 ]}
               >
                 <AppIcon name="plus" size={18} color={colors.onPrimary} />
-                <Text
-                  style={[styles.addLabel, { color: colors.onPrimary }]}
-                >
+                <Text style={[styles.addLabel, { color: colors.onPrimary }]}>
                   Add
                 </Text>
               </Pressable>
@@ -289,7 +293,7 @@ export function TyreCard({
               >
                 <Pressable
                   onPress={handleDecrementPress}
-                  hitSlop={4}
+                  hitSlop={{ top: 4, bottom: 4, left: 6, right: 2 }}
                   accessibilityRole="button"
                   accessibilityLabel={`Decrease quantity of ${tyre.brand} ${tyre.model}`}
                   style={({ pressed }) => [
@@ -310,7 +314,7 @@ export function TyreCard({
                 </Text>
                 <Pressable
                   onPress={handleAddPress}
-                  hitSlop={4}
+                  hitSlop={{ top: 4, bottom: 4, left: 2, right: 6 }}
                   accessibilityRole="button"
                   accessibilityLabel={`Increase quantity of ${tyre.brand} ${tyre.model}`}
                   style={({ pressed }) => [
@@ -329,22 +333,26 @@ export function TyreCard({
   );
 }
 
+export const TyreCard = memo(TyreCardComponent);
+
 const styles = StyleSheet.create({
   card: {
     flexDirection: "row",
     borderRadius: radius.md,
-    borderWidth: 1.5,
+    borderWidth: 1,
     padding: 12,
     gap: 12,
-    alignItems: "stretch",
+    alignItems: "center",
+    minHeight: 148,
   },
   imageBox: {
     width: 112,
-    minHeight: 122,
+    height: 112,
     borderRadius: radius.md - 4,
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
+    alignSelf: "flex-start",
   },
   image: {
     width: "100%",
@@ -390,7 +398,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    flexWrap: "wrap",
     gap: 6,
+  },
+  sizeText: {
+    flexShrink: 1,
   },
   usedBadge: {
     paddingHorizontal: 7,
@@ -420,38 +432,43 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "space-between",
+    flexWrap: "wrap",
     gap: 8,
   },
   priceCol: {
     flex: 1,
-    gap: 2,
+    minWidth: 108,
+    gap: 3,
   },
-  savingsRow: {
+  priceTopRow: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "baseline",
     flexWrap: "wrap",
-    gap: 5,
-    marginTop: 1,
+    columnGap: 6,
+  },
+  priceText: {
+    flexShrink: 1,
   },
   savingsBadge: {
-    paddingHorizontal: 6,
+    alignSelf: "flex-start",
+    paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
   },
   savingsText: {
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: 11.5,
+    lineHeight: 15,
     fontWeight: "700",
   },
   mrpText: {
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: 12,
+    lineHeight: 16,
     fontWeight: "500",
     textDecorationLine: "line-through",
   },
   subPriceNote: {
-    fontSize: 11.5,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 16,
     fontWeight: "500",
   },
   askPriceWrap: {
@@ -463,8 +480,8 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   addButton: {
-    height: 42,
-    minWidth: 82,
+    minHeight: touchTarget.minIcon,
+    minWidth: 84,
     paddingHorizontal: 14,
     borderRadius: radius.full,
     flexDirection: "row",
@@ -478,7 +495,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   stepper: {
-    height: 42,
+    minHeight: touchTarget.minIcon,
     borderRadius: radius.full,
     borderWidth: 1.5,
     flexDirection: "row",
@@ -487,25 +504,22 @@ const styles = StyleSheet.create({
     ...Platform.select({
       ios: {
         shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.25,
+        shadowOpacity: 0.22,
         shadowRadius: 4,
       },
       android: {
         elevation: 2,
       },
-      web: {
-        boxShadow: "0 2px 6px rgba(42, 33, 27, 0.12)",
-      },
     }),
   },
   stepperBtn: {
-    width: 34,
-    height: 40,
+    width: 36,
+    minHeight: touchTarget.minIcon,
     alignItems: "center",
     justifyContent: "center",
   },
   stepperCount: {
-    minWidth: 24,
+    minWidth: 26,
     textAlign: "center",
     fontSize: 15,
   },

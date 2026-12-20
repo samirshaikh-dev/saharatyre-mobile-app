@@ -2,31 +2,38 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppIcon } from "@/components/ui/AppIcon";
-import { FREE_FITTING_TYRE_THRESHOLD } from "@/constants/shop";
 import { useTheme } from "@/hooks";
-import { radius, spacing, touchTarget, typography } from "@/theme";
+import { radius, spacing, tabularNums, touchTarget, typography } from "@/theme";
 import { triggerLightHaptic } from "@/utils/haptics";
 import { formatINR, type InquiryTotals } from "@/utils/whatsapp";
 
 interface FloatingBagBarProps {
   totals: InquiryTotals;
   onPressReview: () => void;
+  /** Set false when docked directly above a bottom tab bar that already handles safe-area insets. */
+  withSafeAreaBottom?: boolean;
 }
 
-export function FloatingBagBar({ totals, onPressReview }: FloatingBagBarProps) {
+export function FloatingBagBar({
+  totals,
+  onPressReview,
+  withSafeAreaBottom = true,
+}: FloatingBagBarProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
 
   if (totals.totalTyres === 0) return null;
 
-  const showPerkProgress = FREE_FITTING_TYRE_THRESHOLD > 0;
-  const perkRatio = showPerkProgress
-    ? Math.min(1, totals.totalTyres / FREE_FITTING_TYRE_THRESHOLD)
-    : 0;
-  const remainingForPerk = Math.max(
-    0,
-    FREE_FITTING_TYRE_THRESHOLD - totals.totalTyres
-  );
+  const tyreCountLabel = `${totals.totalTyres} ${
+    totals.totalTyres === 1 ? "tyre" : "tyres"
+  }`;
+
+  const summaryDetail =
+    totals.totalSavings > 0
+      ? `Save ${formatINR(totals.totalSavings)}`
+      : totals.estimatedTotal > 0
+        ? `${formatINR(totals.estimatedTotal)}${totals.hasQuoteOnlyItems ? " + quote" : ""}`
+        : "Quote on WhatsApp";
 
   const handlePress = () => {
     triggerLightHaptic();
@@ -40,118 +47,75 @@ export function FloatingBagBar({ totals, onPressReview }: FloatingBagBarProps) {
         {
           backgroundColor: colors.surfaceScrim,
           borderTopColor: colors.border,
-          paddingBottom: Math.max(insets.bottom, spacing.md),
+          shadowColor: colors.neumorphicShadow,
+          paddingBottom: withSafeAreaBottom
+            ? Math.max(insets.bottom, spacing.sm + 4)
+            : spacing.sm + 2,
         },
       ]}
     >
-      {showPerkProgress ? (
-        <View style={styles.perkBlock}>
-          <View style={styles.perkHeader}>
-            <AppIcon
-              name={
-                totals.qualifiesForFreeFitting
-                  ? "check-circle"
-                  : "wrench-outline"
-              }
-              size={16}
-              color={
-                totals.qualifiesForFreeFitting ? colors.success : colors.primary
-              }
-            />
+      <View style={styles.barRow}>
+        <View style={styles.summaryCol}>
+          <View style={styles.headlineRow}>
             <Text
               style={[
-                typography.caption,
-                styles.perkText,
+                typography.bodyMedium,
+                tabularNums,
+                styles.countText,
+                { color: colors.text },
+              ]}
+            >
+              {tyreCountLabel}
+            </Text>
+            <Text
+              style={[
+                typography.bodyMedium,
+                { color: colors.textMuted },
+              ]}
+            >
+              ·
+            </Text>
+            <Text
+              style={[
+                typography.bodyMedium,
+                tabularNums,
+                styles.detailText,
                 {
-                  color: totals.qualifiesForFreeFitting
-                    ? colors.success
-                    : colors.text,
+                  color:
+                    totals.totalSavings > 0
+                      ? colors.warningText
+                      : colors.textSecondary,
                 },
               ]}
             >
-              {totals.qualifiesForFreeFitting
-                ? "Free Fitting in Vapi unlocked!"
-                : `${totals.totalTyres}/${FREE_FITTING_TYRE_THRESHOLD} tyres · Add ${remainingForPerk} more for Free Fitting`}
+              {summaryDetail}
             </Text>
           </View>
-          <View
-            style={[
-              styles.progressTrack,
-              { backgroundColor: colors.backgroundSubtle },
-            ]}
-          >
-            <View
-              style={[
-                styles.progressFill,
-                {
-                  width: `${Math.round(perkRatio * 100)}%`,
-                  backgroundColor: totals.qualifiesForFreeFitting
-                    ? colors.success
-                    : colors.primary,
-                },
-              ]}
-            />
-          </View>
-        </View>
-      ) : null}
-
-      <View style={styles.barRow}>
-        <View style={styles.summaryCol}>
-          <View style={styles.countRow}>
-            <Text style={[typography.specPill, { color: colors.text }]}>
-              {totals.totalTyres}{" "}
-              {totals.totalTyres === 1 ? "tyre" : "tyres"}
-            </Text>
-            {totals.totalSavings > 0 ? (
-              <View
-                style={[
-                  styles.savingsPill,
-                  { backgroundColor: colors.savingsBg },
-                ]}
-              >
-                <Text
-                  style={[
-                    typography.caption,
-                    styles.savingsText,
-                    { color: colors.onSavings },
-                  ]}
-                >
-                  Save {formatINR(totals.totalSavings)}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-
-          <Text style={[typography.bodyMedium, { color: colors.textMuted }]}>
-            {totals.estimatedTotal > 0
-              ? `${formatINR(totals.estimatedTotal)}${totals.hasQuoteOnlyItems ? " + quote" : ""}`
-              : "Quote on WhatsApp"}
-          </Text>
         </View>
 
         <Pressable
           onPress={handlePress}
           accessibilityRole="button"
-          accessibilityLabel="Open inquiry bag"
+          accessibilityLabel={`View bag, ${tyreCountLabel}`}
           style={({ pressed }) => [
             styles.cta,
             {
               backgroundColor: pressed
-                ? colors.whatsappPressed
-                : colors.whatsapp,
+                ? colors.primaryPressed
+                : colors.primary,
             },
           ]}
         >
-          <AppIcon name="whatsapp" size={22} color={colors.onWhatsapp} />
           <Text
             style={[
               typography.bodyMedium,
               styles.ctaLabel,
-              { color: colors.onWhatsapp },
+              { color: colors.onPrimary },
             ]}
           >
-            Inquiry
+            View bag
           </Text>
+          <AppIcon name="arrow-right" size={18} color={colors.onPrimary} />
         </Pressable>
       </View>
     </View>
@@ -165,79 +129,55 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     borderTopWidth: 1,
-    paddingTop: spacing.sm + 4,
+    paddingTop: spacing.sm + 2,
     paddingHorizontal: spacing.md,
-    gap: spacing.sm,
     ...Platform.select({
       ios: {
-        shadowColor: "#1C1714",
-        shadowOffset: { width: 0, height: -4 },
-        shadowOpacity: 0.08,
-        shadowRadius: 12,
+        shadowOffset: { width: 0, height: -3 },
+        shadowOpacity: 0.12,
+        shadowRadius: 8,
       },
       android: {
-        elevation: 8,
+        elevation: 6,
       },
       web: {
         backdropFilter: "blur(14px)",
-        boxShadow: "0 -4px 16px rgba(28, 23, 20, 0.08)",
       },
     }),
-  },
-  perkBlock: {
-    gap: 6,
-  },
-  perkHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  perkText: {
-    fontWeight: "700",
-  },
-  progressTrack: {
-    height: 6,
-    borderRadius: radius.full,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    borderRadius: radius.full,
   },
   barRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: spacing.md,
+    gap: spacing.sm + 4,
   },
   summaryCol: {
     flex: 1,
-    gap: 2,
+    justifyContent: "center",
   },
-  countRow: {
+  headlineRow: {
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
     gap: 6,
   },
-  savingsPill: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radius.sm,
+  countText: {
+    fontWeight: "700",
   },
-  savingsText: {
+  detailText: {
     fontWeight: "700",
   },
   cta: {
-    minHeight: touchTarget.primaryCtaHeight,
-    paddingHorizontal: spacing.lg,
+    minHeight: touchTarget.minIcon,
+    paddingHorizontal: spacing.md + 2,
     borderRadius: radius.full,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: spacing.sm,
+    gap: 6,
   },
   ctaLabel: {
     fontWeight: "700",
+    fontSize: 15,
   },
 });

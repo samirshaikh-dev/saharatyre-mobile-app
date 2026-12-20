@@ -29,6 +29,8 @@ export interface Tyre {
   price: number | null;
   /** Optional MRP / original price in INR used to compute real savings. */
   mrp?: number | null;
+  /** Optional short offer badge text from the shop (e.g., "Free fitting in Vapi"). */
+  offerText?: string | null;
   inStock: boolean;
   /** Optional product photo URL; cards gracefully fall back to a tread emblem. */
   imageUrl?: string | null;

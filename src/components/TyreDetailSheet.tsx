@@ -100,7 +100,7 @@ function TyreDetailSheetInner({
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      <View style={styles.backdrop}>
+      <View style={[styles.backdrop, { backgroundColor: colors.modalBackdrop }]}>
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={onClose}
@@ -429,7 +429,6 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: "flex-end",
-    backgroundColor: "rgba(18, 16, 14, 0.55)",
   },
   sheet: {
     borderTopLeftRadius: radius.lg,

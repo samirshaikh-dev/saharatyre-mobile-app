@@ -182,6 +182,24 @@ export function CatalogScreen() {
     router.push("./inquiry");
   }, []);
 
+  const renderSeparator = useCallback(() => <View style={styles.separator} />, []);
+
+  const renderTyreItem = useCallback(
+    ({ item }: { item: Tyre }) => {
+      const bagEntry = getItem(item.id);
+      return (
+        <TyreCard
+          tyre={item}
+          quantity={bagEntry?.quantity ?? 0}
+          onPressDetails={setSelectedTyre}
+          onAdd={addTyre}
+          onDecrement={decrementTyre}
+        />
+      );
+    },
+    [getItem, addTyre, decrementTyre]
+  );
+
   const selectedItem = selectedTyre ? getItem(selectedTyre.id) : undefined;
   const freshnessLabel = getFreshnessLabel(dataSource, cachedAt);
 
@@ -210,9 +228,9 @@ export function CatalogScreen() {
         scrollEventThrottle={16}
         contentContainerStyle={[
           styles.listContent,
-          { paddingBottom: totals.totalTyres > 0 ? 156 : spacing.xl },
+          { paddingBottom: totals.totalTyres > 0 ? 96 : spacing.xl },
         ]}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ItemSeparatorComponent={renderSeparator}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -308,18 +326,7 @@ export function CatalogScreen() {
             </View>
           )
         }
-        renderItem={({ item }) => {
-          const bagEntry = getItem(item.id);
-          return (
-            <TyreCard
-              tyre={item}
-              quantity={bagEntry?.quantity ?? 0}
-              onPressDetails={setSelectedTyre}
-              onAdd={addTyre}
-              onDecrement={decrementTyre}
-            />
-          );
-        }}
+        renderItem={renderTyreItem}
       />
 
       <FloatingBagBar totals={totals} onPressReview={handleOpenInquiry} />

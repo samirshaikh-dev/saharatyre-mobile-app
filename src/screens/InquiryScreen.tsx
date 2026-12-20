@@ -204,7 +204,7 @@ export function InquiryScreen() {
                 style={[
                   styles.errorBox,
                   {
-                    backgroundColor: "rgba(184, 59, 59, 0.12)",
+                    backgroundColor: colors.dangerSoft,
                     borderColor: colors.danger,
                   },
                 ]}

@@ -2,7 +2,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { AppIcon, type AppIconName } from "@/components/ui/AppIcon";
 import { useTheme } from "@/hooks";
-import { radius, spacing, typography } from "@/theme";
+import { radius, spacing, tabularNums, typography } from "@/theme";
 import type { VehicleFilter } from "@/types/tyre";
 import { triggerSelectionHaptic } from "@/utils/haptics";
 
@@ -13,7 +13,7 @@ interface VehicleTileConfig {
 }
 
 const VEHICLE_TILES: VehicleTileConfig[] = [
-  { id: "all", label: "All 2W", icon: "tire" },
+  { id: "all", label: "All", icon: "tire" },
   { id: "bike", label: "Bike", icon: "motorbike" },
   { id: "scooty", label: "Scooty", icon: "moped" },
 ];
@@ -47,6 +47,7 @@ export function VehicleFilterBar({
             <Pressable
               key={tile.id}
               onPress={() => handleSelect(tile.id)}
+              hitSlop={4}
               accessibilityRole="button"
               accessibilityState={{ selected: isSelected }}
               accessibilityLabel={`Filter ${tile.label}, ${counts[tile.id]} tyres`}
@@ -81,6 +82,7 @@ export function VehicleFilterBar({
               <Text
                 style={[
                   styles.compactCount,
+                  tabularNums,
                   {
                     color: isSelected
                       ? colors.onPrimary
@@ -140,6 +142,7 @@ export function VehicleFilterBar({
             <Text
               style={[
                 typography.caption,
+                tabularNums,
                 styles.tileCount,
                 {
                   color: isSelected ? colors.onPrimary : colors.textMuted,
@@ -183,10 +186,6 @@ const styles = StyleSheet.create({
       android: {
         elevation: 3,
       },
-      web: {
-        boxShadow:
-          "0 4px 10px rgba(42, 33, 27, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.7)",
-      },
     }),
   },
   tilePressed: {
@@ -197,9 +196,6 @@ const styles = StyleSheet.create({
       },
       android: {
         elevation: 0,
-      },
-      web: {
-        boxShadow: "inset 0 2px 6px rgba(42, 33, 27, 0.24)",
       },
     }),
   },
@@ -220,10 +216,11 @@ const styles = StyleSheet.create({
   },
   compactChip: {
     flex: 1,
-    height: 36,
+    minHeight: 40,
     borderRadius: radius.full,
     borderWidth: 1,
     paddingHorizontal: 10,
+    paddingVertical: 6,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

@@ -81,6 +81,12 @@ function sanitizeTyre(raw: unknown): Tyre | null {
       ? Math.round(rawFittingFee)
       : undefined;
 
+  const rawOfferText = record.offerText;
+  const offerText =
+    typeof rawOfferText === "string" && rawOfferText.trim().length > 0
+      ? rawOfferText.trim()
+      : null;
+
   return {
     id,
     brand,
@@ -92,6 +98,7 @@ function sanitizeTyre(raw: unknown): Tyre | null {
     condition,
     price,
     mrp,
+    offerText,
     inStock: record.inStock !== false,
     imageUrl: typeof record.imageUrl === "string" ? record.imageUrl : null,
     popularFitment:

@@ -20,7 +20,7 @@ export function StatusPill({
 
   const palette = {
     success: {
-      bg: "rgba(27, 94, 58, 0.14)",
+      bg: colors.successSoft,
       fg: colors.success,
     },
     warning: {

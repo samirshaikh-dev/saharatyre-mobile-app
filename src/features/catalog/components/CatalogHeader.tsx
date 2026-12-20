@@ -53,7 +53,7 @@ export function CatalogHeader({
           <View
             style={[
               styles.brandBadge,
-              { backgroundColor: "#FFFFFF", borderColor: colors.border },
+              { backgroundColor: colors.logoBackdrop, borderColor: colors.border },
             ]}
           >
             <Image
@@ -78,7 +78,7 @@ export function CatalogHeader({
               style={[typography.caption, { color: colors.textMuted }]}
               numberOfLines={1}
             >
-              Vapi · 2-Wheeler Tyres
+              Vapi
             </Text>
           </View>
         </View>
@@ -131,7 +131,7 @@ export function CatalogHeader({
         ) : null}
         <Pressable
           onPress={handleVoicePress}
-          hitSlop={4}
+          hitSlop={6}
           accessibilityRole="button"
           accessibilityLabel="Voice search tyre size or brand"
           style={({ pressed }) => [
@@ -226,11 +226,11 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   searchBar: {
-    height: 48,
+    minHeight: 48,
     borderRadius: radius.full,
     borderWidth: 1,
     paddingLeft: 14,
-    paddingRight: 5,
+    paddingRight: 4,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     lineHeight: 20,
-    paddingVertical: 0,
+    paddingVertical: 10,
     ...Platform.select({
       web: {
         outlineStyle: "none",
@@ -247,11 +247,11 @@ const styles = StyleSheet.create({
     }),
   },
   clearBtn: {
-    padding: 4,
+    padding: 6,
   },
   micButton: {
-    width: 38,
-    height: 38,
+    width: 40,
+    height: 40,
     borderRadius: radius.full,
     borderWidth: 1,
     alignItems: "center",
@@ -264,10 +264,6 @@ const styles = StyleSheet.create({
       },
       android: {
         elevation: 2,
-      },
-      web: {
-        boxShadow:
-          "0 2px 5px rgba(42, 33, 27, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.65)",
       },
     }),
   },
