@@ -27,6 +27,7 @@ interface InquiryContextValue {
   totals: InquiryTotals;
   selectedArea: VapiArea | null;
   lastPickFilter: VehicleFilter | null;
+  hydrated: boolean;
   getItem: (tyreId: string) => InquiryItem | undefined;
   addTyre: (tyre: Tyre, options?: { includeFitting?: boolean }) => void;
   setTyreQuantity: (
@@ -168,10 +169,8 @@ export function InquiryProvider({ children }: PropsWithChildren) {
   }, []);
 
   const rememberVehicleFilter = useCallback((filter: VehicleFilter) => {
-    if (filter !== "all") {
-      setLastPickFilter(filter);
-      void saveLastVehicleFilter(filter);
-    }
+    setLastPickFilter(filter);
+    void saveLastVehicleFilter(filter);
   }, []);
 
   const clearBag = useCallback(() => {
@@ -186,6 +185,7 @@ export function InquiryProvider({ children }: PropsWithChildren) {
       totals,
       selectedArea,
       lastPickFilter,
+      hydrated,
       getItem,
       addTyre,
       setTyreQuantity,
@@ -200,6 +200,7 @@ export function InquiryProvider({ children }: PropsWithChildren) {
       totals,
       selectedArea,
       lastPickFilter,
+      hydrated,
       getItem,
       addTyre,
       setTyreQuantity,

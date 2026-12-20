@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppIcon } from "@/components/ui/AppIcon";
@@ -106,14 +106,14 @@ export function FloatingBagBar({ totals, onPressReview }: FloatingBagBarProps) {
               <View
                 style={[
                   styles.savingsPill,
-                  { backgroundColor: "rgba(184, 115, 30, 0.16)" },
+                  { backgroundColor: colors.savingsBg },
                 ]}
               >
                 <Text
                   style={[
                     typography.caption,
                     styles.savingsText,
-                    { color: colors.warning },
+                    { color: colors.onSavings },
                   ]}
                 >
                   Save {formatINR(totals.totalSavings)}
@@ -168,6 +168,21 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm + 4,
     paddingHorizontal: spacing.md,
     gap: spacing.sm,
+    ...Platform.select({
+      ios: {
+        shadowColor: "#1C1714",
+        shadowOffset: { width: 0, height: -4 },
+        shadowOpacity: 0.08,
+        shadowRadius: 12,
+      },
+      android: {
+        elevation: 8,
+      },
+      web: {
+        backdropFilter: "blur(14px)",
+        boxShadow: "0 -4px 16px rgba(28, 23, 20, 0.08)",
+      },
+    }),
   },
   perkBlock: {
     gap: 6,

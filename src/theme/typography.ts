@@ -10,6 +10,20 @@ export const typography = {
     letterSpacing: -0.5,
     ...tabularNums,
   },
+  priceCard: {
+    fontSize: 21,
+    lineHeight: 25,
+    fontWeight: "800" as const,
+    letterSpacing: -0.4,
+    ...tabularNums,
+  },
+  sizeHeadline: {
+    fontSize: 19,
+    lineHeight: 23,
+    fontWeight: "800" as const,
+    letterSpacing: -0.3,
+    ...tabularNums,
+  },
   display: {
     fontSize: 30,
     lineHeight: 36,

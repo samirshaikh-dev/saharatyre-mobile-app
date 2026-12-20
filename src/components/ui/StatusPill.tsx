@@ -20,16 +20,16 @@ export function StatusPill({
 
   const palette = {
     success: {
-      bg: "rgba(34, 112, 73, 0.14)",
+      bg: "rgba(27, 94, 58, 0.14)",
       fg: colors.success,
     },
     warning: {
-      bg: "rgba(184, 115, 30, 0.16)",
-      fg: colors.warning,
+      bg: colors.savingsBg,
+      fg: colors.onSavings,
     },
     primary: {
       bg: colors.accentSoft,
-      fg: colors.primary,
+      fg: colors.primaryText,
     },
     neutral: {
       bg: colors.backgroundSubtle,

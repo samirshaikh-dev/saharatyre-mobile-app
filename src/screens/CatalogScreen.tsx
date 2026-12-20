@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -13,6 +15,7 @@ import {
 import { TyreDetailSheet } from "@/components/TyreDetailSheet";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { Screen } from "@/components/ui/Screen";
+import { env } from "@/config/env";
 import { CatalogHeader } from "@/features/catalog/components/CatalogHeader";
 import { FloatingBagBar } from "@/features/catalog/components/FloatingBagBar";
 import { TyreCard } from "@/features/catalog/components/TyreCard";
@@ -22,6 +25,42 @@ import { fetchTyres } from "@/services/tyreApi";
 import { useInquiry } from "@/store";
 import { radius, screenPadding, spacing, typography } from "@/theme";
 import type { Tyre, TyreDataSource, VehicleFilter } from "@/types/tyre";
+
+const STALE_THRESHOLD_MS = 30 * 60 * 1000; // 30 minutes
+
+function getFreshnessLabel(
+  dataSource: TyreDataSource,
+  cachedAt: string | null
+): string | null {
+  const isOffline =
+    env.apiUrl.trim().length > 0 && dataSource !== "api";
+
+  if (!cachedAt) {
+    return isOffline ? "Offline" : null;
+  }
+
+  const parsedMs = Date.parse(cachedAt);
+  if (!Number.isFinite(parsedMs)) {
+    return isOffline ? "Offline" : null;
+  }
+
+  const ageMs = Math.max(0, Date.now() - parsedMs);
+  const isStale = ageMs >= STALE_THRESHOLD_MS;
+
+  if (!isOffline && !isStale) {
+    return null;
+  }
+
+  const minutes = Math.floor(ageMs / 60_000);
+  if (minutes < 1) return "Offline";
+  if (minutes < 60) return `Updated ${minutes}m ago`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `Updated ${hours}h ago`;
+
+  const days = Math.floor(hours / 24);
+  return `Updated ${days}d ago`;
+}
 
 export function CatalogScreen() {
   const { colors } = useTheme();
@@ -37,11 +76,19 @@ export function CatalogScreen() {
 
   const [tyres, setTyres] = useState<Tyre[]>([]);
   const [dataSource, setDataSource] = useState<TyreDataSource>("seed");
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [activeFilter, setActiveFilter] = useState<VehicleFilter>("all");
+  const [selectedFilter, setSelectedFilter] = useState<VehicleFilter | null>(
+    null
+  );
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showCompactFilters, setShowCompactFilters] = useState(false);
   const [selectedTyre, setSelectedTyre] = useState<Tyre | null>(null);
   const [showVoiceNotice, setShowVoiceNotice] = useState(false);
+
+  // Auto-select the customer's last picked vehicle on open (Last Vehicle Memory)
+  const activeFilter: VehicleFilter = selectedFilter ?? lastPickFilter ?? "all";
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -49,6 +96,7 @@ export function CatalogScreen() {
       const result = await fetchTyres();
       setTyres(result.tyres);
       setDataSource(result.source);
+      setCachedAt(result.cachedAt);
     } finally {
       setRefreshing(false);
     }
@@ -61,6 +109,7 @@ export function CatalogScreen() {
         if (!active) return;
         setTyres(result.tyres);
         setDataSource(result.source);
+        setCachedAt(result.cachedAt);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -70,27 +119,59 @@ export function CatalogScreen() {
     };
   }, []);
 
+  const searchFilteredTyres = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return tyres;
+    return tyres.filter((tyre) => {
+      const haystack = [
+        tyre.size,
+        tyre.brand,
+        tyre.model,
+        tyre.popularFitment ?? "",
+        tyre.condition,
+        tyre.tubeless ? "tubeless" : "tube",
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [tyres, searchQuery]);
+
   const counts = useMemo<Record<VehicleFilter, number>>(() => {
     let bike = 0;
     let scooty = 0;
-    for (const tyre of tyres) {
+    for (const tyre of searchFilteredTyres) {
       if (tyre.vehicleType === "bike") bike += 1;
       if (tyre.vehicleType === "scooty") scooty += 1;
     }
-    return { all: tyres.length, bike, scooty };
-  }, [tyres]);
+    return { all: searchFilteredTyres.length, bike, scooty };
+  }, [searchFilteredTyres]);
 
   const filteredTyres = useMemo(() => {
-    if (activeFilter === "all") return tyres;
-    return tyres.filter((tyre) => tyre.vehicleType === activeFilter);
-  }, [tyres, activeFilter]);
+    if (activeFilter === "all") return searchFilteredTyres;
+    return searchFilteredTyres.filter(
+      (tyre) => tyre.vehicleType === activeFilter
+    );
+  }, [searchFilteredTyres, activeFilter]);
 
   const handleSelectFilter = useCallback(
     (filter: VehicleFilter) => {
-      setActiveFilter(filter);
+      setSelectedFilter(filter);
       rememberVehicleFilter(filter);
     },
     [rememberVehicleFilter]
+  );
+
+  const handleScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const y = event.nativeEvent.contentOffset.y;
+      setShowCompactFilters((prev) => {
+        if (!prev && y > 96) return true;
+        if (prev && y < 36) return false;
+        return prev;
+      });
+    },
+    []
   );
 
   const handleVoiceSearch = useCallback(() => {
@@ -102,20 +183,31 @@ export function CatalogScreen() {
   }, []);
 
   const selectedItem = selectedTyre ? getItem(selectedTyre.id) : undefined;
-  const isOfflineCache = dataSource !== "api";
+  const freshnessLabel = getFreshnessLabel(dataSource, cachedAt);
 
   return (
     <Screen edges={["top"]}>
-      <View style={styles.headerWrap}>
-        <CatalogHeader onPressVoiceSearch={handleVoiceSearch} />
-      </View>
+      <CatalogHeader
+        searchQuery={searchQuery}
+        onChangeSearchQuery={setSearchQuery}
+        onPressVoiceSearch={handleVoiceSearch}
+        freshnessLabel={freshnessLabel}
+        showCompactFilters={showCompactFilters}
+        activeFilter={activeFilter}
+        counts={counts}
+        onSelectFilter={handleSelectFilter}
+      />
 
       <FlatList
         data={filteredTyres}
         keyExtractor={(item) => item.id}
-        initialNumToRender={6}
-        maxToRenderPerBatch={6}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
         windowSize={5}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.listContent,
           { paddingBottom: totals.totalTyres > 0 ? 156 : spacing.xl },
@@ -144,7 +236,7 @@ export function CatalogScreen() {
                 <AppIcon
                   name="microphone-outline"
                   size={18}
-                  color={colors.primary}
+                  color={colors.primaryText}
                 />
                 <Text
                   style={[
@@ -153,8 +245,8 @@ export function CatalogScreen() {
                     { color: colors.text },
                   ]}
                 >
-                  Voice search (Gujarati / Hindi / English) is coming soon — tap
-                  Bike or Scooty below.
+                  Voice search (Gujarati / Hindi / English) is coming soon —
+                  type a size or brand above.
                 </Text>
                 <Pressable
                   onPress={() => setShowVoiceNotice(false)}
@@ -167,36 +259,9 @@ export function CatalogScreen() {
               </View>
             ) : null}
 
-            {isOfflineCache ? (
-              <View
-                style={[
-                  styles.cachedBanner,
-                  {
-                    backgroundColor: colors.backgroundSubtle,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                <AppIcon
-                  name="wifi-off"
-                  size={15}
-                  color={colors.textMuted}
-                />
-                <Text
-                  style={[
-                    typography.caption,
-                    styles.cachedText,
-                    { color: colors.textMuted },
-                  ]}
-                >
-                  Cached Vapi prices · Pull to refresh
-                </Text>
-              </View>
-            ) : null}
-
             <VehicleFilterBar
+              mode="expanded"
               activeFilter={activeFilter}
-              lastPickFilter={lastPickFilter}
               counts={counts}
               onSelectFilter={handleSelectFilter}
             />
@@ -214,8 +279,32 @@ export function CatalogScreen() {
             <View style={styles.emptyWrap}>
               <AppIcon name="tire" size={42} color={colors.textMuted} />
               <Text style={[typography.bodyMedium, { color: colors.text }]}>
-                No tyres in this filter yet
+                {searchQuery.trim()
+                  ? `No tyres matching "${searchQuery.trim()}"`
+                  : "No tyres in this filter yet"}
               </Text>
+              {searchQuery.trim() ? (
+                <Pressable
+                  onPress={() => setSearchQuery("")}
+                  accessibilityRole="button"
+                  style={[
+                    styles.clearSearchBtn,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      typography.caption,
+                      { color: colors.primaryText, fontWeight: "700" },
+                    ]}
+                  >
+                    Clear search
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
           )
         }
@@ -248,29 +337,13 @@ export function CatalogScreen() {
 }
 
 const styles = StyleSheet.create({
-  headerWrap: {
-    paddingHorizontal: screenPadding.compact,
-  },
   listContent: {
     paddingHorizontal: screenPadding.compact,
     paddingTop: spacing.xs,
   },
   listHeader: {
-    gap: spacing.sm + 4,
-    marginBottom: spacing.md,
-  },
-  cachedBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    gap: 6,
-    paddingHorizontal: spacing.sm + 4,
-    paddingVertical: 6,
-    borderRadius: radius.full,
-    borderWidth: 1,
-  },
-  cachedText: {
-    fontWeight: "600",
+    gap: spacing.sm + 2,
+    marginBottom: spacing.sm + 4,
   },
   voiceNotice: {
     flexDirection: "row",
@@ -286,12 +359,19 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   separator: {
-    height: spacing.md - 4,
+    height: spacing.sm + 2,
   },
   emptyWrap: {
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: spacing.xxl,
     gap: spacing.sm,
+  },
+  clearSearchBtn: {
+    marginTop: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.full,
+    borderWidth: 1,
   },
 });
