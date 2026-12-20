@@ -16,7 +16,11 @@ export default function NotFoundRoute() {
           <Text style={[typography.title, { color: colors.text }]}>
             Page not found
           </Text>
-          <Link href="/" style={[typography.body, styles.link, { color: colors.primary }]}>
+          <Link
+            href="/"
+            replace
+            style={[typography.body, styles.link, { color: colors.primary }]}
+          >
             Go back home
           </Link>
         </View>

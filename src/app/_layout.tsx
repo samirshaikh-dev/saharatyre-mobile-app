@@ -6,6 +6,10 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { InquiryProvider } from "@/store";
 
+export const unstable_settings = {
+  initialRouteName: "index",
+};
+
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>

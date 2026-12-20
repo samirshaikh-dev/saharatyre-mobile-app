@@ -1,4 +1,3 @@
-import { router } from "expo-router";
 import { useState } from "react";
 import {
   Alert,
@@ -21,6 +20,7 @@ import { useTheme } from "@/hooks";
 import { useInquiry } from "@/store";
 import { radius, screenPadding, spacing, touchTarget, typography } from "@/theme";
 import { triggerSuccessHaptic } from "@/utils/haptics";
+import { safeGoBack } from "@/utils/navigation";
 import { formatINR, openWhatsAppInquiry } from "@/utils/whatsapp";
 
 export function InquiryScreen() {
@@ -39,11 +39,7 @@ export function InquiryScreen() {
   const [handoffSuccess, setHandoffSuccess] = useState(false);
 
   const handleGoBack = () => {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace("/");
-    }
+    safeGoBack("/");
   };
 
   const handleSendWhatsApp = async () => {
