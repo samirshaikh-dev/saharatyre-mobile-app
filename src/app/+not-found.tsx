@@ -13,7 +13,7 @@ export default function NotFoundRoute() {
       <Stack.Screen options={{ title: "Not Found", headerShown: true }} />
       <Screen>
         <View style={styles.content}>
-          <Text style={[typography.subtitle, { color: colors.text }]}>
+          <Text style={[typography.title, { color: colors.text }]}>
             Page not found
           </Text>
           <Link href="/" style={[typography.body, styles.link, { color: colors.primary }]}>

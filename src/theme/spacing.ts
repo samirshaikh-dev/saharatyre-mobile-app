@@ -13,3 +13,13 @@ export const radius = {
   lg: 24,
   full: 9999,
 } as const;
+
+export const screenPadding = {
+  compact: 16,
+  standard: 20,
+} as const;
+
+export const touchTarget = {
+  minIcon: 48,
+  primaryCtaHeight: 56,
+} as const;
