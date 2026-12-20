@@ -2,8 +2,8 @@ import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
+  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
@@ -41,6 +41,7 @@ export function CatalogScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [activeFilter, setActiveFilter] = useState<VehicleFilter>("all");
   const [selectedTyre, setSelectedTyre] = useState<Tyre | null>(null);
+  const [showVoiceNotice, setShowVoiceNotice] = useState(false);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -93,10 +94,7 @@ export function CatalogScreen() {
   );
 
   const handleVoiceSearch = useCallback(() => {
-    Alert.alert(
-      "Voice Search",
-      "Speak your Bike or Scooty tyre size (Gujarati / Hindi / English) — coming soon. Tap Bike or Scooty tiles below for instant filtering."
-    );
+    setShowVoiceNotice((prev) => !prev);
   }, []);
 
   const handleOpenInquiry = useCallback(() => {
@@ -115,6 +113,9 @@ export function CatalogScreen() {
       <FlatList
         data={filteredTyres}
         keyExtractor={(item) => item.id}
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={5}
         contentContainerStyle={[
           styles.listContent,
           { paddingBottom: totals.totalTyres > 0 ? 156 : spacing.xl },
@@ -130,6 +131,42 @@ export function CatalogScreen() {
         }
         ListHeaderComponent={
           <View style={styles.listHeader}>
+            {showVoiceNotice ? (
+              <View
+                style={[
+                  styles.voiceNotice,
+                  {
+                    backgroundColor: colors.accentSoft,
+                    borderColor: colors.primary,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name="microphone-outline"
+                  size={18}
+                  color={colors.primary}
+                />
+                <Text
+                  style={[
+                    typography.caption,
+                    styles.voiceNoticeText,
+                    { color: colors.text },
+                  ]}
+                >
+                  Voice search (Gujarati / Hindi / English) is coming soon — tap
+                  Bike or Scooty below.
+                </Text>
+                <Pressable
+                  onPress={() => setShowVoiceNotice(false)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Dismiss voice search notice"
+                  hitSlop={8}
+                >
+                  <AppIcon name="close" size={18} color={colors.textMuted} />
+                </Pressable>
+              </View>
+            ) : null}
+
             {isOfflineCache ? (
               <View
                 style={[
@@ -233,6 +270,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   cachedText: {
+    fontWeight: "600",
+  },
+  voiceNotice: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md - 4,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  voiceNoticeText: {
+    flex: 1,
     fontWeight: "600",
   },
   separator: {

@@ -7,7 +7,11 @@
     "icon": "./assets/images/icon.png",
     "scheme": "saharatyre",
     "userInterfaceStyle": "light",
-    "ios": {},
+    "ios": {
+      "infoPlist": {
+        "LSApplicationQueriesSchemes": ["whatsapp"]
+      }
+    },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
@@ -26,7 +30,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#FAF7F2",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }

@@ -10,6 +10,8 @@ import {
 
 import {
   getLastVehicleFilter,
+  getSavedInquiryState,
+  saveInquiryState,
   saveLastVehicleFilter,
 } from "@/services/tyreApi";
 import type {
@@ -47,18 +49,32 @@ export function InquiryProvider({ children }: PropsWithChildren) {
   const [lastPickFilter, setLastPickFilter] = useState<VehicleFilter | null>(
     null
   );
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     let active = true;
     void (async () => {
-      const savedFilter = await getLastVehicleFilter();
+      const [savedFilter, savedInquiry] = await Promise.all([
+        getLastVehicleFilter(),
+        getSavedInquiryState(),
+      ]);
       if (!active) return;
       if (savedFilter) setLastPickFilter(savedFilter);
+      if (savedInquiry) {
+        setItems(savedInquiry.items);
+        setSelectedArea(savedInquiry.area);
+      }
+      setHydrated(true);
     })();
     return () => {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    void saveInquiryState({ items, area: selectedArea });
+  }, [hydrated, items, selectedArea]);
 
   const getItem = useCallback(
     (tyreId: string) => items.find((entry) => entry.tyre.id === tyreId),

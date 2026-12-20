@@ -4,7 +4,10 @@ import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { AppErrorBoundary } from "@/components/ui/AppErrorBoundary";
 import { InquiryProvider } from "@/store";
+
+export { AppErrorBoundary as ErrorBoundary };
 
 export const unstable_settings = {
   initialRouteName: "index",

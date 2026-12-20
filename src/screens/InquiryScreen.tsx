@@ -1,6 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -37,32 +36,42 @@ export function InquiryScreen() {
   } = useInquiry();
 
   const [handoffSuccess, setHandoffSuccess] = useState(false);
+  const [handoffError, setHandoffError] = useState<string | null>(null);
+  const handoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (handoffTimerRef.current) {
+        clearTimeout(handoffTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleGoBack = () => {
     safeGoBack("/");
   };
 
-  const handleSendWhatsApp = async () => {
-    if (items.length === 0) return;
+  const handleSendWhatsApp = () => {
+    if (items.length === 0 || handoffSuccess) return;
 
+    setHandoffError(null);
     triggerSuccessHaptic();
     setHandoffSuccess(true);
 
     // Brief confirmation pulse before opening wa.me
-    setTimeout(async () => {
-      const opened = await openWhatsAppInquiry({
+    handoffTimerRef.current = setTimeout(() => {
+      handoffTimerRef.current = null;
+      void openWhatsAppInquiry({
         items,
         area: selectedArea,
+      }).then((opened) => {
+        setHandoffSuccess(false);
+        if (!opened) {
+          setHandoffError(
+            `Could not open WhatsApp automatically. Message or call SaharaTyre Vapi at ${INQUIRY_DISPLAY_PHONE}.`
+          );
+        }
       });
-
-      setHandoffSuccess(false);
-
-      if (!opened) {
-        Alert.alert(
-          "WhatsApp Not Found",
-          `Could not open WhatsApp automatically. Call or message SaharaTyre Vapi at ${INQUIRY_DISPLAY_PHONE}.`
-        );
-      }
     }, 260);
   };
 
@@ -190,6 +199,33 @@ export function InquiryScreen() {
               onSelectArea={setSelectedArea}
             />
 
+            {handoffError ? (
+              <View
+                style={[
+                  styles.errorBox,
+                  {
+                    backgroundColor: "rgba(184, 59, 59, 0.12)",
+                    borderColor: colors.danger,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name="alert-circle-outline"
+                  size={20}
+                  color={colors.danger}
+                />
+                <Text
+                  style={[
+                    typography.caption,
+                    styles.errorText,
+                    { color: colors.danger },
+                  ]}
+                >
+                  {handoffError}
+                </Text>
+              </View>
+            ) : null}
+
             {/* Short Confirmation Note */}
             <View
               style={[
@@ -225,13 +261,14 @@ export function InquiryScreen() {
           >
             <PrimaryButton
               variant="whatsapp"
+              disabled={handoffSuccess}
               icon={handoffSuccess ? "check-circle" : "whatsapp"}
               label={
                 handoffSuccess
                   ? "Opening WhatsApp…"
                   : "Send Inquiry on WhatsApp"
               }
-              onPress={() => void handleSendWhatsApp()}
+              onPress={handleSendWhatsApp}
             />
           </View>
         </>
@@ -302,6 +339,18 @@ const styles = StyleSheet.create({
   },
   noteText: {
     flex: 1,
+  },
+  errorBox: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.sm + 2,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  errorText: {
+    flex: 1,
+    fontWeight: "600",
   },
   bottomDock: {
     position: "absolute",
