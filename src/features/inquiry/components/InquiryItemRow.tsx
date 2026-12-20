@@ -1,12 +1,15 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { memo } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import Animated, { FadeOut, LinearTransition } from "react-native-reanimated";
 
+import { AnimatedCounterText } from "@/components/ui/AnimatedCounterText";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { PressableScale } from "@/components/ui/PressableScale";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { DEFAULT_FITTING_FEE_INR } from "@/constants/shop";
-import { useTheme } from "@/hooks";
-import { radius, spacing, touchTarget, typography } from "@/theme";
+import { useMotionEnabled, useTheme } from "@/hooks";
+import { motion, radius, spacing, touchTarget, typography } from "@/theme";
 import type { InquiryItem, Tyre } from "@/types/tyre";
-import { triggerLightHaptic, triggerSelectionHaptic } from "@/utils/haptics";
 import { formatINR, hasFixedPrice } from "@/utils/whatsapp";
 
 interface InquiryItemRowProps {
@@ -17,7 +20,7 @@ interface InquiryItemRowProps {
   onToggleFitting: (tyreId: string) => void;
 }
 
-export function InquiryItemRow({
+function InquiryItemRowComponent({
   item,
   qualifiesForFreeFitting,
   onIncrement,
@@ -25,12 +28,21 @@ export function InquiryItemRow({
   onToggleFitting,
 }: InquiryItemRowProps) {
   const { colors } = useTheme();
+  const motionEnabled = useMotionEnabled();
   const { tyre, quantity, includeFitting } = item;
   const isPriced = hasFixedPrice(tyre);
   const fittingFee = tyre.fittingFee ?? DEFAULT_FITTING_FEE_INR;
 
   return (
-    <View
+    <Animated.View
+      layout={
+        motionEnabled
+          ? LinearTransition.duration(motion.duration.entrance)
+          : undefined
+      }
+      exiting={
+        motionEnabled ? FadeOut.duration(motion.duration.exit) : undefined
+      }
       style={[
         styles.card,
         {
@@ -88,46 +100,38 @@ export function InquiryItemRow({
             },
           ]}
         >
-          <Pressable
-            onPress={() => {
-              triggerLightHaptic();
-              onDecrement(tyre.id);
-            }}
+          <PressableScale
+            onPress={() => onDecrement(tyre.id)}
+            haptic="light"
             accessibilityRole="button"
             accessibilityLabel={`Decrease quantity of ${tyre.brand} ${tyre.model}`}
             style={styles.stepperBtn}
           >
             <AppIcon name="minus" size={20} color={colors.primary} />
-          </Pressable>
-          <Text
+          </PressableScale>
+          <AnimatedCounterText
+            value={quantity}
             style={[
               typography.specPill,
               styles.qtyText,
               { color: colors.text },
             ]}
-          >
-            {quantity}
-          </Text>
-          <Pressable
-            onPress={() => {
-              triggerLightHaptic();
-              onIncrement(tyre);
-            }}
+          />
+          <PressableScale
+            onPress={() => onIncrement(tyre)}
+            haptic="light"
             accessibilityRole="button"
             accessibilityLabel={`Increase quantity of ${tyre.brand} ${tyre.model}`}
             style={styles.stepperBtn}
           >
             <AppIcon name="plus" size={20} color={colors.primary} />
-          </Pressable>
+          </PressableScale>
         </View>
       </View>
 
       {/* One-tap Fitting Toggle */}
-      <Pressable
-        onPress={() => {
-          triggerSelectionHaptic();
-          onToggleFitting(tyre.id);
-        }}
+      <PressableScale
+        onPress={() => onToggleFitting(tyre.id)}
         accessibilityRole="checkbox"
         accessibilityState={{ checked: includeFitting }}
         style={[
@@ -160,10 +164,12 @@ export function InquiryItemRow({
               ? "Add Free Shop Fitting"
               : `Add Shop Fitting (+${formatINR(fittingFee)}/tyre)`}
         </Text>
-      </Pressable>
-    </View>
+      </PressableScale>
+    </Animated.View>
   );
 }
+
+export const InquiryItemRow = memo(InquiryItemRowComponent);
 
 const styles = StyleSheet.create({
   card: {

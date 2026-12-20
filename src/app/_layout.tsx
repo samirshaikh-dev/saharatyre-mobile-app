@@ -19,8 +19,13 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <InquiryProvider>
           <StatusBar style="auto" />
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="(tabs)" />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              animation: "slide_from_bottom",
+            }}
+          >
+            <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
           </Stack>
         </InquiryProvider>
       </SafeAreaProvider>

@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import logoSource from "@/assets/images/logo.png";
 import { AppIcon } from "@/components/ui/AppIcon";
@@ -30,6 +31,7 @@ const LANGUAGE_OPTIONS: { code: LanguageCode; label: string }[] = [
 
 export function ShopScreen() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const [selectedLang, setSelectedLang] = useState<LanguageCode>("en");
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -112,7 +114,10 @@ export function ShopScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: spacing.xl + 76 + insets.bottom },
+        ]}
       >
         {/* One-Tap Contact & Directions Actions */}
         <View style={styles.actionsSection}>

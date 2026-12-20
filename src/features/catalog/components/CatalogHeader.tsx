@@ -1,18 +1,32 @@
 import { Image } from "expo-image";
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useFocusEffect } from "expo-router";
+import { useCallback } from "react";
+import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import Animated, {
+  cancelAnimation,
+  FadeIn,
+  FadeOut,
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
 
 import logoSource from "@/assets/images/logo.png";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { PressableScale } from "@/components/ui/PressableScale";
 import { VehicleFilterBar } from "@/features/catalog/components/VehicleFilterBar";
-import { useTheme } from "@/hooks";
-import { radius, screenPadding, spacing, typography } from "@/theme";
+import { useMotionEnabled, useTheme } from "@/hooks";
+import { motion, radius, screenPadding, spacing, typography } from "@/theme";
 import type { VehicleFilter } from "@/types/tyre";
-import { triggerSelectionHaptic } from "@/utils/haptics";
 
 interface CatalogHeaderProps {
   searchQuery: string;
   onChangeSearchQuery: (query: string) => void;
   onPressVoiceSearch: () => void;
+  isVoiceActive?: boolean;
   freshnessLabel: string | null;
   showCompactFilters: boolean;
   activeFilter: VehicleFilter;
@@ -24,6 +38,7 @@ export function CatalogHeader({
   searchQuery,
   onChangeSearchQuery,
   onPressVoiceSearch,
+  isVoiceActive = false,
   freshnessLabel,
   showCompactFilters,
   activeFilter,
@@ -31,10 +46,61 @@ export function CatalogHeader({
   onSelectFilter,
 }: CatalogHeaderProps) {
   const { colors } = useTheme();
+  const motionEnabled = useMotionEnabled();
+  const focusProgress = useSharedValue(0);
+  const micPulse = useSharedValue(1);
 
-  const handleVoicePress = () => {
-    triggerSelectionHaptic();
-    onPressVoiceSearch();
+  useFocusEffect(
+    useCallback(() => {
+      if (isVoiceActive && motionEnabled) {
+        micPulse.set(
+          withRepeat(
+            withSequence(
+              withTiming(1.1, { duration: motion.duration.pulse }),
+              withTiming(1, { duration: motion.duration.pulse })
+            ),
+            -1,
+            false
+          )
+        );
+      } else {
+        cancelAnimation(micPulse);
+        micPulse.set(1);
+      }
+
+      return () => {
+        cancelAnimation(micPulse);
+        micPulse.set(1);
+      };
+    }, [isVoiceActive, motionEnabled, micPulse])
+  );
+
+  const searchBarAnimStyle = useAnimatedStyle(() => ({
+    borderColor: interpolateColor(
+      focusProgress.value,
+      [0, 1],
+      [colors.border, colors.primary]
+    ),
+  }));
+
+  const micPulseStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: micPulse.value }],
+  }));
+
+  const handleFocus = () => {
+    focusProgress.set(
+      motionEnabled
+        ? withTiming(1, { duration: motion.duration.tap })
+        : 1
+    );
+  };
+
+  const handleBlur = () => {
+    focusProgress.set(
+      motionEnabled
+        ? withTiming(0, { duration: motion.duration.tap })
+        : 0
+    );
   };
 
   return (
@@ -96,20 +162,20 @@ export function CatalogHeader({
         ) : null}
       </View>
 
-      {/* Full Search Bar with Embedded Neumorphic Mic */}
-      <View
+      {/* Full Search Bar with Embedded Mic */}
+      <Animated.View
         style={[
           styles.searchBar,
-          {
-            backgroundColor: colors.surface,
-            borderColor: colors.border,
-          },
+          { backgroundColor: colors.surface },
+          searchBarAnimStyle,
         ]}
       >
         <AppIcon name="magnify" size={20} color={colors.textMuted} />
         <TextInput
           value={searchQuery}
           onChangeText={onChangeSearchQuery}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
           placeholder="Search size or brand"
           placeholderTextColor={colors.textMuted}
           returnKeyType="search"
@@ -119,7 +185,7 @@ export function CatalogHeader({
           style={[styles.searchInput, { color: colors.text }]}
         />
         {searchQuery.length > 0 ? (
-          <Pressable
+          <PressableScale
             onPress={() => onChangeSearchQuery("")}
             hitSlop={8}
             accessibilityRole="button"
@@ -127,42 +193,48 @@ export function CatalogHeader({
             style={styles.clearBtn}
           >
             <AppIcon name="close-circle" size={18} color={colors.textMuted} />
-          </Pressable>
+          </PressableScale>
         ) : null}
-        <Pressable
-          onPress={handleVoicePress}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel="Voice search tyre size or brand"
-          style={({ pressed }) => [
-            styles.micButton,
-            {
-              backgroundColor: pressed
-                ? colors.accentSoft
-                : colors.backgroundSubtle,
-              borderColor: colors.border,
-              shadowColor: colors.neumorphicShadow,
-            },
-          ]}
-        >
-          <AppIcon
-            name="microphone-outline"
-            size={20}
-            color={colors.primaryText}
-          />
-        </Pressable>
-      </View>
+        <Animated.View style={micPulseStyle}>
+          <PressableScale
+            onPress={onPressVoiceSearch}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Voice search tyre size or brand"
+            style={[
+              styles.micButton,
+              {
+                backgroundColor: isVoiceActive
+                  ? colors.accentSoft
+                  : colors.backgroundSubtle,
+                borderColor: isVoiceActive ? colors.primary : colors.border,
+                shadowColor: colors.neumorphicShadow,
+              },
+            ]}
+          >
+            <AppIcon
+              name="microphone-outline"
+              size={20}
+              color={colors.primaryText}
+            />
+          </PressableScale>
+        </Animated.View>
+      </Animated.View>
 
       {/* Collapsed Slim Vehicle Chip Row when scrolled */}
       {showCompactFilters ? (
-        <View style={styles.compactFilterWrap}>
+        <Animated.View
+          entering={FadeIn.duration(motion.duration.tap)}
+          exiting={FadeOut.duration(motion.duration.tap)}
+          style={styles.compactFilterWrap}
+        >
           <VehicleFilterBar
             mode="compact"
             activeFilter={activeFilter}
             counts={counts}
             onSelectFilter={onSelectFilter}
           />
-        </View>
+        </Animated.View>
       ) : null}
     </View>
   );

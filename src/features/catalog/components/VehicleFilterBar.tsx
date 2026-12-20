@@ -1,10 +1,18 @@
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect } from "react";
+import { Platform, StyleSheet, Text, View } from "react-native";
+import Animated, {
+  interpolate,
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 
 import { AppIcon, type AppIconName } from "@/components/ui/AppIcon";
-import { useTheme } from "@/hooks";
-import { radius, spacing, tabularNums, typography } from "@/theme";
+import { PressableScale } from "@/components/ui/PressableScale";
+import { useMotionEnabled, useTheme } from "@/hooks";
+import { motion, radius, spacing, tabularNums, typography } from "@/theme";
 import type { VehicleFilter } from "@/types/tyre";
-import { triggerSelectionHaptic } from "@/utils/haptics";
 
 interface VehicleTileConfig {
   id: VehicleFilter;
@@ -25,148 +33,188 @@ interface VehicleFilterBarProps {
   mode?: "expanded" | "compact";
 }
 
+interface VehicleTileProps {
+  tile: VehicleTileConfig;
+  count: number;
+  isSelected: boolean;
+  mode: "expanded" | "compact";
+  onPress: () => void;
+}
+
+function VehicleTile({
+  tile,
+  count,
+  isSelected,
+  mode,
+  onPress,
+}: VehicleTileProps) {
+  const { colors } = useTheme();
+  const motionEnabled = useMotionEnabled();
+  const selectedProgress = useSharedValue(isSelected ? 1 : 0);
+
+  useEffect(() => {
+    selectedProgress.set(
+      motionEnabled
+        ? withTiming(isSelected ? 1 : 0, { duration: motion.duration.tap })
+        : isSelected
+          ? 1
+          : 0
+    );
+  }, [isSelected, motionEnabled, selectedProgress]);
+
+  const tileAnimatedStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(
+      selectedProgress.value,
+      [0, 1],
+      [colors.surface, colors.primary]
+    ),
+    borderColor: interpolateColor(
+      selectedProgress.value,
+      [0, 1],
+      [colors.border, colors.primaryPressed]
+    ),
+    transform: [
+      {
+        scale: interpolate(
+          selectedProgress.value,
+          [0, 1],
+          [1, motion.scale.selectedTile]
+        ),
+      },
+    ],
+  }));
+
+  if (mode === "compact") {
+    return (
+      <PressableScale
+        onPress={onPress}
+        hitSlop={4}
+        accessibilityRole="button"
+        accessibilityState={{ selected: isSelected }}
+        accessibilityLabel={`Filter ${tile.label}, ${count} tyres`}
+        style={styles.flexItem}
+      >
+        <Animated.View
+          style={[
+            styles.compactChip,
+            isSelected ? styles.tileFlat : styles.tileRaised,
+            { shadowColor: colors.neumorphicShadow },
+            tileAnimatedStyle,
+          ]}
+        >
+          <AppIcon
+            name={tile.icon}
+            size={18}
+            color={isSelected ? colors.onPrimary : colors.primaryText}
+          />
+          <Text
+            style={[
+              styles.compactLabel,
+              { color: isSelected ? colors.onPrimary : colors.text },
+            ]}
+            numberOfLines={1}
+          >
+            {tile.label}
+          </Text>
+          <Text
+            style={[
+              styles.compactCount,
+              tabularNums,
+              {
+                color: isSelected ? colors.onPrimary : colors.textMuted,
+                opacity: isSelected ? 0.9 : 1,
+              },
+            ]}
+            numberOfLines={1}
+          >
+            {count}
+          </Text>
+        </Animated.View>
+      </PressableScale>
+    );
+  }
+
+  return (
+    <PressableScale
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: isSelected }}
+      accessibilityLabel={`Filter ${tile.label}, ${count} tyres`}
+      style={styles.flexItem}
+    >
+      <Animated.View
+        style={[
+          styles.tile,
+          isSelected ? styles.tileFlat : styles.tileRaised,
+          { shadowColor: colors.neumorphicShadow },
+          tileAnimatedStyle,
+        ]}
+      >
+        <AppIcon
+          name={tile.icon}
+          size={40}
+          color={isSelected ? colors.onPrimary : colors.primary}
+        />
+        <Text
+          style={[
+            typography.bodyMedium,
+            styles.tileLabel,
+            { color: isSelected ? colors.onPrimary : colors.text },
+          ]}
+          numberOfLines={1}
+        >
+          {tile.label}
+        </Text>
+        <Text
+          style={[
+            typography.caption,
+            tabularNums,
+            styles.tileCount,
+            {
+              color: isSelected ? colors.onPrimary : colors.textMuted,
+              opacity: isSelected ? 0.92 : 1,
+            },
+          ]}
+          numberOfLines={1}
+        >
+          {count} ready
+        </Text>
+      </Animated.View>
+    </PressableScale>
+  );
+}
+
 export function VehicleFilterBar({
   activeFilter,
   counts,
   onSelectFilter,
   mode = "expanded",
 }: VehicleFilterBarProps) {
-  const { colors } = useTheme();
-
-  const handleSelect = (filter: VehicleFilter) => {
-    triggerSelectionHaptic();
-    onSelectFilter(filter);
-  };
-
-  if (mode === "compact") {
-    return (
-      <View style={styles.compactRow}>
-        {VEHICLE_TILES.map((tile) => {
-          const isSelected = activeFilter === tile.id;
-          return (
-            <Pressable
-              key={tile.id}
-              onPress={() => handleSelect(tile.id)}
-              hitSlop={4}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isSelected }}
-              accessibilityLabel={`Filter ${tile.label}, ${counts[tile.id]} tyres`}
-              style={[
-                styles.compactChip,
-                isSelected ? styles.tilePressed : styles.tileRaised,
-                {
-                  backgroundColor: isSelected
-                    ? colors.primary
-                    : colors.surface,
-                  borderColor: isSelected
-                    ? colors.primaryPressed
-                    : colors.border,
-                  shadowColor: colors.neumorphicShadow,
-                },
-              ]}
-            >
-              <AppIcon
-                name={tile.icon}
-                size={18}
-                color={isSelected ? colors.onPrimary : colors.primaryText}
-              />
-              <Text
-                style={[
-                  styles.compactLabel,
-                  { color: isSelected ? colors.onPrimary : colors.text },
-                ]}
-                numberOfLines={1}
-              >
-                {tile.label}
-              </Text>
-              <Text
-                style={[
-                  styles.compactCount,
-                  tabularNums,
-                  {
-                    color: isSelected
-                      ? colors.onPrimary
-                      : colors.textMuted,
-                    opacity: isSelected ? 0.9 : 1,
-                  },
-                ]}
-                numberOfLines={1}
-              >
-                {counts[tile.id]}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    );
-  }
-
   return (
-    <View style={styles.tilesRow}>
-      {VEHICLE_TILES.map((tile) => {
-        const isSelected = activeFilter === tile.id;
-        return (
-          <Pressable
-            key={tile.id}
-            onPress={() => handleSelect(tile.id)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: isSelected }}
-            accessibilityLabel={`Filter ${tile.label}, ${counts[tile.id]} tyres`}
-            style={[
-              styles.tile,
-              isSelected ? styles.tilePressed : styles.tileRaised,
-              {
-                backgroundColor: isSelected ? colors.primary : colors.surface,
-                borderColor: isSelected
-                  ? colors.primaryPressed
-                  : colors.border,
-                shadowColor: colors.neumorphicShadow,
-              },
-            ]}
-          >
-            <AppIcon
-              name={tile.icon}
-              size={40}
-              color={isSelected ? colors.onPrimary : colors.primary}
-            />
-            <Text
-              style={[
-                typography.bodyMedium,
-                styles.tileLabel,
-                { color: isSelected ? colors.onPrimary : colors.text },
-              ]}
-              numberOfLines={1}
-            >
-              {tile.label}
-            </Text>
-            <Text
-              style={[
-                typography.caption,
-                tabularNums,
-                styles.tileCount,
-                {
-                  color: isSelected ? colors.onPrimary : colors.textMuted,
-                  opacity: isSelected ? 0.92 : 1,
-                },
-              ]}
-              numberOfLines={1}
-            >
-              {counts[tile.id]} ready
-            </Text>
-          </Pressable>
-        );
-      })}
+    <View style={mode === "compact" ? styles.compactRow : styles.tilesRow}>
+      {VEHICLE_TILES.map((tile) => (
+        <VehicleTile
+          key={tile.id}
+          tile={tile}
+          count={counts[tile.id]}
+          isSelected={activeFilter === tile.id}
+          mode={mode}
+          onPress={() => onSelectFilter(tile.id)}
+        />
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  flexItem: {
+    flex: 1,
+  },
   tilesRow: {
     flexDirection: "row",
     gap: spacing.sm + 2,
   },
   tile: {
-    flex: 1,
     minHeight: 102,
     borderRadius: radius.md,
     borderWidth: 1,
@@ -188,8 +236,7 @@ const styles = StyleSheet.create({
       },
     }),
   },
-  tilePressed: {
-    transform: [{ scale: 0.985 }],
+  tileFlat: {
     ...Platform.select({
       ios: {
         shadowOpacity: 0,
@@ -215,7 +262,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   compactChip: {
-    flex: 1,
     minHeight: 40,
     borderRadius: radius.full,
     borderWidth: 1,

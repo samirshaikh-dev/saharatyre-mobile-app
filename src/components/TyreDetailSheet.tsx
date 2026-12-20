@@ -9,8 +9,10 @@ import {
   Text,
   View,
 } from "react-native";
+import Animated, { FadeIn, SlideInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AnimatedCounterText } from "@/components/ui/AnimatedCounterText";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { PressableScale } from "@/components/ui/PressableScale";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
@@ -19,8 +21,15 @@ import {
   DEFAULT_FITTING_FEE_INR,
   FREE_FITTING_TYRE_THRESHOLD,
 } from "@/constants/shop";
-import { useTheme } from "@/hooks";
-import { haptics, radius, spacing, touchTarget, typography } from "@/theme";
+import { useMotionEnabled, useTheme } from "@/hooks";
+import {
+  haptics,
+  motion,
+  radius,
+  spacing,
+  touchTarget,
+  typography,
+} from "@/theme";
 import type { Tyre, TyrePosition } from "@/types/tyre";
 import { formatINR, hasFixedPrice } from "@/utils/whatsapp";
 
@@ -62,6 +71,7 @@ function TyreDetailSheetInner({
   onUpdateItem,
 }: TyreDetailSheetInnerProps) {
   const { colors } = useTheme();
+  const motionEnabled = useMotionEnabled();
   const insets = useSafeAreaInsets();
   const [specsExpanded, setSpecsExpanded] = useState(false);
   const [localFitting, setLocalFitting] = useState(includeFitting);
@@ -95,18 +105,28 @@ function TyreDetailSheetInner({
     <Modal
       visible={Boolean(tyre)}
       transparent
-      animationType="slide"
+      animationType="none"
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      <View style={[styles.backdrop, { backgroundColor: colors.modalBackdrop }]}>
+      <Animated.View
+        entering={FadeIn.duration(motion.duration.tap)}
+        style={[styles.backdrop, { backgroundColor: colors.modalBackdrop }]}
+      >
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={onClose}
           accessibilityLabel="Close tyre details"
         />
 
-        <View
+        <Animated.View
+          entering={
+            motionEnabled
+              ? SlideInDown.springify()
+                  .damping(motion.spring.sheet.damping)
+                  .stiffness(motion.spring.sheet.stiffness)
+              : FadeIn.duration(motion.duration.tap)
+          }
           style={[
             styles.sheet,
             {
@@ -371,15 +391,14 @@ function TyreDetailSheetInner({
                   >
                     <AppIcon name="minus" size={22} color={colors.primary} />
                   </PressableScale>
-                  <Text
+                  <AnimatedCounterText
+                    value={quantity}
                     style={[
                       typography.specPill,
                       styles.stepperQty,
                       { color: colors.text },
                     ]}
-                  >
-                    {quantity}
-                  </Text>
+                  />
                   <PressableScale
                     onPress={handleIncrement}
                     accessibilityRole="button"
@@ -398,8 +417,8 @@ function TyreDetailSheetInner({
               </View>
             )}
           </View>
-        </View>
-      </View>
+        </Animated.View>
+      </Animated.View>
     </Modal>
   );
 }

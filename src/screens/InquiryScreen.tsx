@@ -1,25 +1,45 @@
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import Animated, {
+  FadeIn,
+  FadeOut,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+  ZoomIn,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppIcon } from "@/components/ui/AppIcon";
+import { PressableScale } from "@/components/ui/PressableScale";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { INQUIRY_DISPLAY_PHONE } from "@/constants/shop";
 import { InquiryItemRow } from "@/features/inquiry/components/InquiryItemRow";
+import { PerkProgressBar } from "@/features/inquiry/components/PerkProgressBar";
 import { VapiAreaChips } from "@/features/inquiry/components/VapiAreaChips";
-import { useTheme } from "@/hooks";
+import { useMotionEnabled, useTheme } from "@/hooks";
 import { useInquiry } from "@/store";
-import { radius, screenPadding, spacing, tabularNums, touchTarget, typography } from "@/theme";
-import { triggerSuccessHaptic } from "@/utils/haptics";
+import { useOptionalScrollTabBar } from "@/store/ScrollTabBarContext";
+import {
+  haptics,
+  motion,
+  radius,
+  screenPadding,
+  spacing,
+  tabularNums,
+  touchTarget,
+  typography,
+} from "@/theme";
 import { safeGoBack } from "@/utils/navigation";
 import { formatINR, openWhatsAppInquiry } from "@/utils/whatsapp";
 
@@ -29,7 +49,9 @@ interface InquiryScreenProps {
 
 export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
   const { colors } = useTheme();
+  const motionEnabled = useMotionEnabled();
   const insets = useSafeAreaInsets();
+  const scrollTabBar = useOptionalScrollTabBar();
   const {
     items,
     totals,
@@ -44,6 +66,10 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
   const [handoffError, setHandoffError] = useState<string | null>(null);
   const handoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const checkScale = useSharedValue(0.8);
+  const ringScale = useSharedValue(0.9);
+  const ringOpacity = useSharedValue(0);
+
   useEffect(() => {
     return () => {
       if (handoffTimerRef.current) {
@@ -52,22 +78,57 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
     };
   }, []);
 
+  const dockAnimatedStyle = useAnimatedStyle(() => {
+    if (!isTabScreen || !scrollTabBar) {
+      return { transform: [{ translateY: 0 }] };
+    }
+    return {
+      transform: [{ translateY: -scrollTabBar.tabBarHeight.value }],
+    };
+  }, [isTabScreen, scrollTabBar]);
+
+  const checkAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: checkScale.value }],
+  }));
+
+  const ringAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: ringOpacity.value,
+    transform: [{ scale: ringScale.value }],
+  }));
+
   const handleGoBack = () => {
     if (isTabScreen) {
-      router.navigate("/(tabs)/index");
+      router.navigate("/(tabs)");
       return;
     }
-    safeGoBack("/(tabs)/index");
+    safeGoBack("/(tabs)");
   };
 
   const handleSendWhatsApp = () => {
     if (items.length === 0 || handoffSuccess) return;
 
     setHandoffError(null);
-    triggerSuccessHaptic();
+    haptics.success();
     setHandoffSuccess(true);
 
-    // Brief confirmation pulse before opening wa.me
+    if (motionEnabled) {
+      checkScale.set(0.7);
+      checkScale.set(
+        withSequence(
+          withSpring(1.12, motion.spring.press),
+          withTiming(1, { duration: motion.duration.tap })
+        )
+      );
+      ringScale.set(0.9);
+      ringOpacity.set(0.55);
+      ringScale.set(withTiming(1.55, { duration: motion.duration.handoff }));
+      ringOpacity.set(withTiming(0, { duration: motion.duration.handoff }));
+    } else {
+      checkScale.set(1);
+      ringOpacity.set(0);
+    }
+
+    const delayMs = motionEnabled ? motion.duration.handoff : motion.duration.tap;
     handoffTimerRef.current = setTimeout(() => {
       handoffTimerRef.current = null;
       void openWhatsAppInquiry({
@@ -81,7 +142,7 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
           );
         }
       });
-    }, 260);
+    }, delayMs);
   };
 
   return (
@@ -97,7 +158,7 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
         ]}
       >
         {!isTabScreen ? (
-          <Pressable
+          <PressableScale
             onPress={handleGoBack}
             accessibilityRole="button"
             accessibilityLabel="Back to tyre catalog"
@@ -107,7 +168,7 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
             ]}
           >
             <AppIcon name="arrow-left" size={22} color={colors.text} />
-          </Pressable>
+          </PressableScale>
         ) : null}
 
         <View
@@ -135,7 +196,17 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
       </View>
 
       {items.length === 0 ? (
-        <View style={styles.emptyState}>
+        <Animated.View
+          entering={
+            motionEnabled
+              ? ZoomIn.duration(motion.duration.entrance)
+              : FadeIn.duration(motion.duration.tap)
+          }
+          style={[
+            styles.emptyState,
+            isTabScreen && { paddingBottom: 96 + insets.bottom },
+          ]}
+        >
           <AppIcon name="tire" size={56} color={colors.textMuted} />
           <Text style={[typography.title, { color: colors.text }]}>
             No tyres selected yet
@@ -154,12 +225,18 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
             onPress={handleGoBack}
             style={styles.browseBtn}
           />
-        </View>
+        </Animated.View>
       ) : (
         <>
           <ScrollView
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[
+              styles.scrollContent,
+              {
+                paddingBottom:
+                  (isTabScreen ? 188 : 120) + insets.bottom,
+              },
+            ]}
           >
             {/* Selected Tyres List */}
             <View style={styles.section}>
@@ -209,24 +286,7 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
                   : "Quote on WhatsApp"}
               </Text>
 
-              {totals.qualifiesForFreeFitting ? (
-                <View style={styles.perkLine}>
-                  <AppIcon
-                    name="check-circle"
-                    size={16}
-                    color={colors.success}
-                  />
-                  <Text
-                    style={[
-                      typography.caption,
-                      styles.perkText,
-                      { color: colors.success },
-                    ]}
-                  >
-                    Free Fitting in Vapi applied (2+ tyres)
-                  </Text>
-                </View>
-              ) : null}
+              <PerkProgressBar totalTyres={totals.totalTyres} />
             </View>
 
             {/* One-Tap Vapi Area Chips */}
@@ -285,9 +345,10 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
           </ScrollView>
 
           {/* Docked Primary WhatsApp CTA */}
-          <View
+          <Animated.View
             style={[
               styles.bottomDock,
+              dockAnimatedStyle,
               {
                 backgroundColor: colors.surfaceScrim,
                 borderTopColor: colors.border,
@@ -308,7 +369,49 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
               }
               onPress={handleSendWhatsApp}
             />
-          </View>
+          </Animated.View>
+
+          {/* Brief 400ms Green Checkmark Pulse before opening wa.me */}
+          {handoffSuccess ? (
+            <Animated.View
+              pointerEvents="none"
+              entering={FadeIn.duration(motion.duration.tap)}
+              exiting={FadeOut.duration(motion.duration.tap)}
+              style={styles.handoffOverlay}
+            >
+              <View
+                style={[
+                  styles.handoffCard,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.whatsapp,
+                  },
+                ]}
+              >
+                <View style={styles.checkWrap}>
+                  <Animated.View
+                    style={[
+                      styles.pulseRing,
+                      ringAnimatedStyle,
+                      { borderColor: colors.whatsapp },
+                    ]}
+                  />
+                  <Animated.View
+                    style={[
+                      styles.checkCircle,
+                      checkAnimatedStyle,
+                      { backgroundColor: colors.whatsapp },
+                    ]}
+                  >
+                    <AppIcon name="check" size={32} color={colors.onWhatsapp} />
+                  </Animated.View>
+                </View>
+                <Text style={[typography.bodyMedium, { color: colors.text }]}>
+                  Opening WhatsApp…
+                </Text>
+              </View>
+            </Animated.View>
+          ) : null}
         </>
       )}
     </Screen>
@@ -344,7 +447,6 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: screenPadding.compact,
     gap: spacing.lg,
-    paddingBottom: 120,
   },
   section: {
     gap: spacing.sm + 4,
@@ -360,15 +462,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: spacing.sm,
-  },
-  perkLine: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginTop: 2,
-  },
-  perkText: {
-    fontWeight: "700",
   },
   noteBox: {
     flexDirection: "row",
@@ -401,6 +494,45 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     paddingHorizontal: screenPadding.compact,
     paddingTop: spacing.md,
+  },
+  handoffOverlay: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 20,
+  },
+  handoffCard: {
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    alignItems: "center",
+    gap: spacing.sm + 2,
+    elevation: 8,
+  },
+  checkWrap: {
+    width: 64,
+    height: 64,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pulseRing: {
+    position: "absolute",
+    width: 56,
+    height: 56,
+    borderRadius: radius.full,
+    borderWidth: 3,
+  },
+  checkCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: radius.full,
+    alignItems: "center",
+    justifyContent: "center",
   },
   emptyState: {
     flex: 1,

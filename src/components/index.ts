@@ -1,3 +1,7 @@
+export {
+  AnimatedCounterText,
+  type AnimatedCounterTextProps,
+} from "./ui/AnimatedCounterText";
 export { AppIcon, type AppIconName } from "./ui/AppIcon";
 export {
   PressableScale,

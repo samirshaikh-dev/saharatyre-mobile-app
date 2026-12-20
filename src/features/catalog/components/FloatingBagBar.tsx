@@ -1,10 +1,27 @@
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
+import Animated, {
+  FadeIn,
+  FadeOut,
+  interpolate,
+  SlideInDown,
+  SlideOutDown,
+  useAnimatedStyle,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AnimatedCounterText } from "@/components/ui/AnimatedCounterText";
 import { AppIcon } from "@/components/ui/AppIcon";
-import { useTheme } from "@/hooks";
-import { radius, spacing, tabularNums, touchTarget, typography } from "@/theme";
-import { triggerLightHaptic } from "@/utils/haptics";
+import { PressableScale } from "@/components/ui/PressableScale";
+import { useMotionEnabled, useTheme } from "@/hooks";
+import { useOptionalScrollTabBar } from "@/store/ScrollTabBarContext";
+import {
+  motion,
+  radius,
+  spacing,
+  tabularNums,
+  touchTarget,
+  typography,
+} from "@/theme";
 import { formatINR, type InquiryTotals } from "@/utils/whatsapp";
 
 interface FloatingBagBarProps {
@@ -20,7 +37,28 @@ export function FloatingBagBar({
   withSafeAreaBottom = true,
 }: FloatingBagBarProps) {
   const { colors } = useTheme();
+  const motionEnabled = useMotionEnabled();
   const insets = useSafeAreaInsets();
+  const scrollTabBar = useOptionalScrollTabBar();
+
+  const dockAnimatedStyle = useAnimatedStyle(() => {
+    if (withSafeAreaBottom || !scrollTabBar) {
+      return { transform: [{ translateY: 0 }] };
+    }
+    const visibleOffset = -scrollTabBar.tabBarHeight.value;
+    const hiddenOffset = -insets.bottom;
+    return {
+      transform: [
+        {
+          translateY: interpolate(
+            scrollTabBar.tabBarHidden.value,
+            [0, 1],
+            [visibleOffset, hiddenOffset]
+          ),
+        },
+      ],
+    };
+  }, [withSafeAreaBottom, insets.bottom, scrollTabBar]);
 
   if (totals.totalTyres === 0) return null;
 
@@ -35,99 +73,106 @@ export function FloatingBagBar({
         ? `${formatINR(totals.estimatedTotal)}${totals.hasQuoteOnlyItems ? " + quote" : ""}`
         : "Quote on WhatsApp";
 
-  const handlePress = () => {
-    triggerLightHaptic();
-    onPressReview();
-  };
+  const entering = motionEnabled
+    ? SlideInDown.springify()
+        .damping(motion.spring.sheet.damping)
+        .stiffness(motion.spring.sheet.stiffness)
+    : FadeIn.duration(motion.duration.tap);
+
+  const exiting = motionEnabled
+    ? SlideOutDown.duration(motion.duration.exit)
+    : FadeOut.duration(motion.duration.tap);
 
   return (
-    <View
-      style={[
-        styles.outer,
-        {
-          backgroundColor: colors.surfaceScrim,
-          borderTopColor: colors.border,
-          shadowColor: colors.neumorphicShadow,
-          paddingBottom: withSafeAreaBottom
-            ? Math.max(insets.bottom, spacing.sm + 4)
-            : spacing.sm + 2,
-        },
-      ]}
-    >
-      <View style={styles.barRow}>
-        <View style={styles.summaryCol}>
-          <View style={styles.headlineRow}>
-            <Text
-              style={[
-                typography.bodyMedium,
-                tabularNums,
-                styles.countText,
-                { color: colors.text },
-              ]}
-            >
-              {tyreCountLabel}
-            </Text>
-            <Text
-              style={[
-                typography.bodyMedium,
-                { color: colors.textMuted },
-              ]}
-            >
-              ·
-            </Text>
-            <Text
-              style={[
-                typography.bodyMedium,
-                tabularNums,
-                styles.detailText,
-                {
-                  color:
-                    totals.totalSavings > 0
-                      ? colors.warningText
-                      : colors.textSecondary,
-                },
-              ]}
-            >
-              {summaryDetail}
-            </Text>
+    <Animated.View style={[styles.dockWrap, dockAnimatedStyle]}>
+      <Animated.View
+        entering={entering}
+        exiting={exiting}
+        style={[
+          styles.outer,
+          {
+            backgroundColor: colors.surfaceScrim,
+            borderTopColor: colors.border,
+            shadowColor: colors.neumorphicShadow,
+            paddingBottom: withSafeAreaBottom
+              ? Math.max(insets.bottom, spacing.sm + 4)
+              : spacing.sm + 2,
+          },
+        ]}
+      >
+        <View style={styles.barRow}>
+          <View style={styles.summaryCol}>
+            <View style={styles.headlineRow}>
+              <AnimatedCounterText
+                value={tyreCountLabel}
+                style={[
+                  typography.bodyMedium,
+                  tabularNums,
+                  styles.countText,
+                  { color: colors.text },
+                ]}
+              />
+              <Text
+                style={[
+                  typography.bodyMedium,
+                  { color: colors.textMuted },
+                ]}
+              >
+                ·
+              </Text>
+              <AnimatedCounterText
+                value={summaryDetail}
+                style={[
+                  typography.bodyMedium,
+                  tabularNums,
+                  styles.detailText,
+                  {
+                    color:
+                      totals.totalSavings > 0
+                        ? colors.warningText
+                        : colors.textSecondary,
+                  },
+                ]}
+              />
+            </View>
           </View>
-        </View>
 
-        <Pressable
-          onPress={handlePress}
-          accessibilityRole="button"
-          accessibilityLabel={`View bag, ${tyreCountLabel}`}
-          style={({ pressed }) => [
-            styles.cta,
-            {
-              backgroundColor: pressed
-                ? colors.primaryPressed
-                : colors.primary,
-            },
-          ]}
-        >
-          <Text
+          <PressableScale
+            onPress={onPressReview}
+            accessibilityRole="button"
+            accessibilityLabel={`View bag, ${tyreCountLabel}`}
             style={[
-              typography.bodyMedium,
-              styles.ctaLabel,
-              { color: colors.onPrimary },
+              styles.cta,
+              {
+                backgroundColor: colors.primary,
+              },
             ]}
           >
-            View bag
-          </Text>
-          <AppIcon name="arrow-right" size={18} color={colors.onPrimary} />
-        </Pressable>
-      </View>
-    </View>
+            <Text
+              style={[
+                typography.bodyMedium,
+                styles.ctaLabel,
+                { color: colors.onPrimary },
+              ]}
+            >
+              View bag
+            </Text>
+            <AppIcon name="arrow-right" size={18} color={colors.onPrimary} />
+          </PressableScale>
+        </View>
+      </Animated.View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  outer: {
+  dockWrap: {
     position: "absolute",
     left: 0,
     right: 0,
     bottom: 0,
+  },
+  outer: {
     borderTopWidth: 1,
     paddingTop: spacing.sm + 2,
     paddingHorizontal: spacing.md,

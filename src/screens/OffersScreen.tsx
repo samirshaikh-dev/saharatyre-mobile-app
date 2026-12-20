@@ -1,14 +1,14 @@
 import { router } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
-  FlatList,
   Platform,
   RefreshControl,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { TyreDetailSheet } from "@/components/TyreDetailSheet";
 import { AppIcon } from "@/components/ui/AppIcon";
@@ -16,19 +16,43 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { FloatingBagBar } from "@/features/catalog/components/FloatingBagBar";
 import { TyreCard } from "@/features/catalog/components/TyreCard";
-import { useTheme } from "@/hooks";
+import { TyreCardSkeletonList } from "@/features/catalog/components/TyreCardSkeleton";
+import { useMotionEnabled, useTheme } from "@/hooks";
 import { useTyres } from "@/hooks/useTyres";
 import { useInquiry } from "@/store";
-import { radius, screenPadding, spacing, tabularNums, typography } from "@/theme";
+import { useTabBarScrollHandler } from "@/store/ScrollTabBarContext";
+import {
+  motion,
+  radius,
+  screenPadding,
+  spacing,
+  tabularNums,
+  typography,
+} from "@/theme";
 import type { Tyre } from "@/types/tyre";
 import { hasTyreOffer } from "@/utils/whatsapp";
 
+const ENTRANCE_WINDOW_MS =
+  motion.duration.entrance + motion.stagger.maxIndex * motion.stagger.step + 60;
+
 export function OffersScreen() {
   const { colors } = useTheme();
+  const motionEnabled = useMotionEnabled();
+  const insets = useSafeAreaInsets();
   const { tyres, loading, refreshing, refresh } = useTyres();
   const { totals, getItem, addTyre, setTyreQuantity, decrementTyre } =
     useInquiry();
   const [selectedTyre, setSelectedTyre] = useState<Tyre | null>(null);
+  const [animateEntrance, setAnimateEntrance] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setAnimateEntrance(false);
+    }, ENTRANCE_WINDOW_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const scrollHandler = useTabBarScrollHandler();
 
   const offerTyres = useMemo(
     () => tyres.filter((tyre) => hasTyreOffer(tyre)),
@@ -40,32 +64,36 @@ export function OffersScreen() {
   }, []);
 
   const handleBrowseAll = useCallback(() => {
-    router.navigate("/(tabs)/index");
+    router.navigate("/(tabs)");
   }, []);
 
   const renderSeparator = useCallback(() => <View style={styles.separator} />, []);
 
   const renderOfferItem = useCallback(
-    ({ item }: { item: Tyre }) => {
+    ({ item, index }: { item: Tyre; index: number }) => {
       const bagEntry = getItem(item.id);
       return (
         <TyreCard
           tyre={item}
           quantity={bagEntry?.quantity ?? 0}
+          index={index}
+          animateEntrance={animateEntrance}
           onPressDetails={setSelectedTyre}
           onAdd={addTyre}
           onDecrement={decrementTyre}
         />
       );
     },
-    [getItem, addTyre, decrementTyre]
+    [getItem, addTyre, decrementTyre, animateEntrance]
   );
 
   const selectedItem = selectedTyre ? getItem(selectedTyre.id) : undefined;
+  const bottomClearance =
+    (totals.totalTyres > 0 ? 156 : 92) + insets.bottom;
 
   return (
     <Screen edges={["top"]}>
-      {/* Sticky Frosted Header */}
+      {/* Sticky Header */}
       <View
         style={[
           styles.header,
@@ -103,17 +131,19 @@ export function OffersScreen() {
         </View>
       </View>
 
-      <FlatList
+      <Animated.FlatList
         data={offerTyres}
         keyExtractor={(item) => item.id}
         initialNumToRender={8}
         maxToRenderPerBatch={8}
         windowSize={5}
         removeClippedSubviews={Platform.OS === "android"}
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.listContent,
-          offerTyres.length === 0 && styles.emptyContainer,
-          { paddingBottom: totals.totalTyres > 0 ? 88 : spacing.lg },
+          offerTyres.length === 0 && !loading && styles.emptyContainer,
+          { paddingBottom: bottomClearance },
         ]}
         ItemSeparatorComponent={renderSeparator}
         showsVerticalScrollIndicator={false}
@@ -126,14 +156,16 @@ export function OffersScreen() {
         }
         ListEmptyComponent={
           loading ? (
-            <View style={styles.emptyWrap}>
-              <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={[typography.body, { color: colors.textMuted }]}>
-                Checking Vapi offers…
-              </Text>
-            </View>
+            <TyreCardSkeletonList count={4} />
           ) : (
-            <View style={styles.emptyWrap}>
+            <Animated.View
+              entering={
+                motionEnabled
+                  ? ZoomIn.duration(motion.duration.entrance)
+                  : FadeIn.duration(motion.duration.tap)
+              }
+              style={styles.emptyWrap}
+            >
               <View
                 style={[
                   styles.illustrationCircle,
@@ -181,7 +213,7 @@ export function OffersScreen() {
                 onPress={handleBrowseAll}
                 style={styles.browseBtn}
               />
-            </View>
+            </Animated.View>
           )
         }
         renderItem={renderOfferItem}

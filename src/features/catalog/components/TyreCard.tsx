@@ -1,18 +1,26 @@
 import { Image } from "expo-image";
 import { memo } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import Animated, {
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withSpring,
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  LinearTransition,
 } from "react-native-reanimated";
 
+import { AnimatedCounterText } from "@/components/ui/AnimatedCounterText";
 import { AppIcon } from "@/components/ui/AppIcon";
-import { useTheme } from "@/hooks";
-import { radius, tabularNums, touchTarget, typography } from "@/theme";
+import { PressableScale } from "@/components/ui/PressableScale";
+import { useMotionEnabled, useTheme } from "@/hooks";
+import {
+  getStaggerDelay,
+  motion,
+  radius,
+  tabularNums,
+  touchTarget,
+  typography,
+} from "@/theme";
 import type { Tyre } from "@/types/tyre";
-import { triggerLightHaptic } from "@/utils/haptics";
 import {
   formatINR,
   getTyreSavingsPerUnit,
@@ -22,27 +30,26 @@ import {
 interface TyreCardProps {
   tyre: Tyre;
   quantity: number;
+  /** Optional list index used for capped entrance stagger on first mount / filter change. */
+  index?: number;
+  /** Set true to enable entrance FadeInDown animation (disabled during normal scroll). */
+  animateEntrance?: boolean;
   onPressDetails: (tyre: Tyre) => void;
   onAdd: (tyre: Tyre) => void;
   onDecrement: (tyreId: string) => void;
 }
 
-const AnimatedView = Animated.View;
-
 function TyreCardComponent({
   tyre,
   quantity,
+  index = 0,
+  animateEntrance = false,
   onPressDetails,
   onAdd,
   onDecrement,
 }: TyreCardProps) {
   const { colors } = useTheme();
-  const reducedMotion = useReducedMotion();
-  const actionScale = useSharedValue(1);
-
-  const actionAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: actionScale.value }],
-  }));
+  const motionEnabled = useMotionEnabled();
 
   const isPriced = hasFixedPrice(tyre);
   const savings = getTyreSavingsPerUnit(tyre);
@@ -52,30 +59,36 @@ function TyreCardComponent({
       ? `Save ${formatINR(savings)}`
       : tyre.offerText?.trim() || null;
 
-  const triggerPop = () => {
-    if (reducedMotion) return;
-    actionScale.set(
-      withSpring(0.94, { damping: 14, stiffness: 400 }, () => {
-        actionScale.set(withSpring(1, { damping: 14, stiffness: 280 }));
-      })
-    );
-  };
-
   const handleAddPress = () => {
     if (!isAvailable) return;
-    triggerLightHaptic();
-    triggerPop();
     onAdd(tyre);
   };
 
   const handleDecrementPress = () => {
-    triggerLightHaptic();
-    triggerPop();
     onDecrement(tyre.id);
   };
 
+  const cardEntering =
+    animateEntrance && index <= motion.stagger.maxIndex
+      ? motionEnabled
+        ? FadeInDown.duration(motion.duration.entrance).delay(
+            getStaggerDelay(index)
+          )
+        : FadeIn.duration(motion.duration.tap)
+      : undefined;
+
+  const cardLayout = motionEnabled
+    ? LinearTransition.duration(motion.duration.entrance)
+    : undefined;
+
+  const actionLayout = motionEnabled
+    ? LinearTransition.duration(motion.duration.tap)
+    : undefined;
+
   return (
-    <View
+    <Animated.View
+      entering={cardEntering}
+      layout={cardLayout}
       style={[
         styles.card,
         {
@@ -85,8 +98,8 @@ function TyreCardComponent({
         },
       ]}
     >
-      {/* Left: 112x112 square photo with corner stock dot */}
-      <Pressable
+      {/* Left: 108x108 square photo with corner stock dot */}
+      <PressableScale
         onPress={() => onPressDetails(tyre)}
         disabled={!isAvailable}
         accessibilityRole="button"
@@ -135,11 +148,11 @@ function TyreCardComponent({
             {isAvailable ? "Ready" : "Out"}
           </Text>
         </View>
-      </Pressable>
+      </PressableScale>
 
       {/* Right: Size -> Brand & Model -> Fits -> Price + MRP/Save + Add/Stepper */}
       <View style={styles.rightCol}>
-        <Pressable
+        <PressableScale
           onPress={() => onPressDetails(tyre)}
           disabled={!isAvailable}
           accessibilityRole="button"
@@ -184,7 +197,7 @@ function TyreCardComponent({
               {tyre.tubeless ? "Tubeless" : "Tube-Type"}
             </Text>
           )}
-        </Pressable>
+        </PressableScale>
 
         {/* Price + MRP + Save tag + Add / Stepper */}
         <View style={styles.bottomRow}>
@@ -257,31 +270,55 @@ function TyreCardComponent({
             )}
           </View>
 
-          <AnimatedView style={actionAnimatedStyle}>
+          <Animated.View layout={actionLayout}>
             {quantity === 0 ? (
-              <Pressable
-                onPress={handleAddPress}
-                disabled={!isAvailable}
-                accessibilityRole="button"
-                accessibilityLabel={`Add ${tyre.size} ${tyre.brand} ${tyre.model} to bag`}
-                style={({ pressed }) => [
-                  styles.addButton,
-                  {
-                    backgroundColor: !isAvailable
-                      ? colors.outOfStock
-                      : pressed
-                        ? colors.primaryPressed
-                        : colors.primary,
-                  },
-                ]}
+              <Animated.View
+                key="add"
+                entering={
+                  motionEnabled
+                    ? FadeIn.duration(motion.duration.tap)
+                    : undefined
+                }
+                exiting={
+                  motionEnabled
+                    ? FadeOut.duration(motion.duration.tap)
+                    : undefined
+                }
               >
-                <AppIcon name="plus" size={18} color={colors.onPrimary} />
-                <Text style={[styles.addLabel, { color: colors.onPrimary }]}>
-                  Add
-                </Text>
-              </Pressable>
+                <PressableScale
+                  onPress={handleAddPress}
+                  disabled={!isAvailable}
+                  haptic="light"
+                  accessibilityRole="button"
+                  accessibilityLabel={`Add ${tyre.size} ${tyre.brand} ${tyre.model} to bag`}
+                  style={[
+                    styles.addButton,
+                    {
+                      backgroundColor: !isAvailable
+                        ? colors.outOfStock
+                        : colors.primary,
+                    },
+                  ]}
+                >
+                  <AppIcon name="plus" size={18} color={colors.onPrimary} />
+                  <Text style={[styles.addLabel, { color: colors.onPrimary }]}>
+                    Add
+                  </Text>
+                </PressableScale>
+              </Animated.View>
             ) : (
-              <View
+              <Animated.View
+                key="stepper"
+                entering={
+                  motionEnabled
+                    ? FadeIn.duration(motion.duration.tap)
+                    : undefined
+                }
+                exiting={
+                  motionEnabled
+                    ? FadeOut.duration(motion.duration.tap)
+                    : undefined
+                }
                 style={[
                   styles.stepper,
                   {
@@ -291,45 +328,40 @@ function TyreCardComponent({
                   },
                 ]}
               >
-                <Pressable
+                <PressableScale
                   onPress={handleDecrementPress}
+                  haptic="light"
                   hitSlop={{ top: 4, bottom: 4, left: 6, right: 2 }}
                   accessibilityRole="button"
                   accessibilityLabel={`Decrease quantity of ${tyre.brand} ${tyre.model}`}
-                  style={({ pressed }) => [
-                    styles.stepperBtn,
-                    pressed && { backgroundColor: colors.accentSoft },
-                  ]}
+                  style={styles.stepperBtn}
                 >
                   <AppIcon name="minus" size={18} color={colors.primaryText} />
-                </Pressable>
-                <Text
+                </PressableScale>
+                <AnimatedCounterText
+                  value={quantity}
                   style={[
                     typography.specPill,
                     styles.stepperCount,
                     { color: colors.text },
                   ]}
-                >
-                  {quantity}
-                </Text>
-                <Pressable
+                />
+                <PressableScale
                   onPress={handleAddPress}
+                  haptic="light"
                   hitSlop={{ top: 4, bottom: 4, left: 2, right: 6 }}
                   accessibilityRole="button"
                   accessibilityLabel={`Increase quantity of ${tyre.brand} ${tyre.model}`}
-                  style={({ pressed }) => [
-                    styles.stepperBtn,
-                    pressed && { backgroundColor: colors.accentSoft },
-                  ]}
+                  style={styles.stepperBtn}
                 >
                   <AppIcon name="plus" size={18} color={colors.primaryText} />
-                </Pressable>
-              </View>
+                </PressableScale>
+              </Animated.View>
             )}
-          </AnimatedView>
+          </Animated.View>
         </View>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 

@@ -1,12 +1,29 @@
 import type { Tabs } from "expo-router";
-import type { ComponentProps } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, type ComponentProps } from "react";
+import {
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from "react-native";
+import Animated, {
+  FadeIn,
+  FadeOut,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 
 import { AppIcon, type AppIconName } from "@/components/ui/AppIcon";
-import { useTheme } from "@/hooks";
+import { PressableScale } from "@/components/ui/PressableScale";
+import { useMotionEnabled, useTheme } from "@/hooks";
 import { useInquiry } from "@/store";
-import { radius, spacing, tabularNums, touchTarget } from "@/theme";
-import { triggerSelectionHaptic } from "@/utils/haptics";
+import { useScrollTabBar } from "@/store/ScrollTabBarContext";
+import { motion, radius, spacing, tabularNums, touchTarget } from "@/theme";
 
 type SaharaTabBarProps = Parameters<
   NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
@@ -49,15 +66,91 @@ export function SaharaTabBar({
   insets,
 }: SaharaTabBarProps) {
   const { colors } = useTheme();
+  const motionEnabled = useMotionEnabled();
   const { totals } = useInquiry();
+  const { tabBarHidden, tabBarHeight, showTabBar } = useScrollTabBar();
 
   const bagCount = totals.totalTyres;
   const badgeText = bagCount > 99 ? "99+" : String(bagCount);
 
+  const prevBagCountRef = useRef(bagCount);
+  const badgeScale = useSharedValue(1);
+  const rowWidth = useSharedValue(0);
+  const activeIndex = useSharedValue(state.index);
+  const routeCount = Math.max(state.routes.length, 1);
+
+  useEffect(() => {
+    showTabBar();
+    activeIndex.set(
+      motionEnabled
+        ? withTiming(state.index, { duration: motion.duration.tap })
+        : state.index
+    );
+  }, [state.index, motionEnabled, activeIndex, showTabBar]);
+
+  useEffect(() => {
+    const prev = prevBagCountRef.current;
+    prevBagCountRef.current = bagCount;
+
+    if (bagCount > 0 && bagCount !== prev && motionEnabled) {
+      badgeScale.set(
+        withSequence(
+          withTiming(1.24, { duration: motion.duration.tap * 0.65 }),
+          withSpring(1, motion.spring.press)
+        )
+      );
+    } else if (!motionEnabled) {
+      badgeScale.set(1);
+    }
+  }, [bagCount, motionEnabled, badgeScale]);
+
+  const handleBarLayout = (event: LayoutChangeEvent) => {
+    const h = event.nativeEvent.layout.height;
+    if (h > 0) {
+      tabBarHeight.set(h);
+    }
+  };
+
+  const handleRowLayout = (event: LayoutChangeEvent) => {
+    const w = event.nativeEvent.layout.width;
+    if (w > 0) {
+      rowWidth.set(w);
+    }
+  };
+
+  const barAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateY: interpolate(
+          tabBarHidden.value,
+          [0, 1],
+          [0, tabBarHeight.value + 8]
+        ),
+      },
+    ],
+  }));
+
+  const indicatorAnimatedStyle = useAnimatedStyle(() => {
+    const slotWidth = rowWidth.value / routeCount;
+    const pillWidth = Math.min(Math.max(slotWidth - 8, 0), 88);
+    const offset = activeIndex.value * slotWidth + (slotWidth - pillWidth) / 2;
+    return {
+      opacity: rowWidth.value > 0 ? 1 : 0,
+      width: pillWidth,
+      transform: [{ translateX: offset }],
+    };
+  });
+
+  const badgeAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: badgeScale.value }],
+  }));
+
   return (
-    <View
+    <Animated.View
+      onLayout={handleBarLayout}
       style={[
         styles.bar,
+        barAnimatedStyle,
         {
           backgroundColor: colors.surfaceScrim,
           borderTopColor: colors.border,
@@ -65,118 +158,125 @@ export function SaharaTabBar({
         },
       ]}
     >
-      {state.routes.map((route, index) => {
-        const isFocused = state.index === index;
-        const descriptor = descriptors[route.key];
-        const meta = TAB_META[route.name] ?? {
-          label: descriptor.options.title ?? route.name,
-          icon: "circle-outline" as AppIconName,
-          activeIcon: "circle" as AppIconName,
-        };
+      <View style={styles.tabsRow} onLayout={handleRowLayout}>
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.activeIndicator,
+            indicatorAnimatedStyle,
+            {
+              backgroundColor: colors.accentSoft,
+              borderColor: colors.border,
+            },
+          ]}
+        />
 
-        const handlePress = () => {
-          triggerSelectionHaptic();
-          const event = emitter.emit({
-            type: "tabPress",
-            target: route.key,
-            canPreventDefault: true,
-          });
-          if (!isFocused && !event.defaultPrevented) {
-            navigateToTab(route.key);
-          }
-        };
+        {state.routes.map((route, index) => {
+          const isFocused = state.index === index;
+          const descriptor = descriptors[route.key];
+          const meta = TAB_META[route.name] ?? {
+            label: descriptor.options.title ?? route.name,
+            icon: "circle-outline" as AppIconName,
+            activeIcon: "circle" as AppIconName,
+          };
 
-        const handleLongPress = () => {
-          emitter.emit({
-            type: "tabLongPress",
-            target: route.key,
-          });
-        };
-
-        const activeColor = colors.primaryText;
-        const activeIconColor = colors.primary;
-        const inactiveColor = colors.textMuted;
-
-        return (
-          <Pressable
-            key={route.key}
-            onPress={handlePress}
-            onLongPress={handleLongPress}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: isFocused }}
-            accessibilityLabel={
-              route.name === "bag" && bagCount > 0
-                ? `${meta.label}, ${bagCount} items`
-                : meta.label
+          const handlePress = () => {
+            const event = emitter.emit({
+              type: "tabPress",
+              target: route.key,
+              canPreventDefault: true,
+            });
+            if (!isFocused && !event.defaultPrevented) {
+              navigateToTab(route.key);
             }
-            style={styles.tabPressable}
-          >
-            <View
-              style={[
-                styles.tabPill,
-                isFocused && [
-                  styles.tabPillActive,
-                  {
-                    backgroundColor: colors.accentSoft,
-                    borderColor: colors.border,
-                  },
-                ],
-              ]}
+          };
+
+          const handleLongPress = () => {
+            emitter.emit({
+              type: "tabLongPress",
+              target: route.key,
+            });
+          };
+
+          const activeColor = colors.primaryText;
+          const activeIconColor = colors.primary;
+          const inactiveColor = colors.textMuted;
+
+          return (
+            <PressableScale
+              key={route.key}
+              onPress={handlePress}
+              onLongPress={handleLongPress}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isFocused }}
+              accessibilityLabel={
+                route.name === "bag" && bagCount > 0
+                  ? `${meta.label}, ${bagCount} items`
+                  : meta.label
+              }
+              style={styles.tabPressable}
             >
-              <View style={styles.iconWrap}>
-                <AppIcon
-                  name={isFocused ? meta.activeIcon : meta.icon}
-                  size={24}
-                  color={isFocused ? activeIconColor : inactiveColor}
-                />
-                {route.name === "bag" && bagCount > 0 ? (
-                  <View
-                    style={[
-                      styles.badge,
-                      {
-                        backgroundColor: colors.primary,
-                        borderColor: colors.surface,
-                      },
-                    ]}
-                  >
-                    <Text
+              <View style={styles.tabPill}>
+                <View style={styles.iconWrap}>
+                  <AppIcon
+                    name={isFocused ? meta.activeIcon : meta.icon}
+                    size={24}
+                    color={isFocused ? activeIconColor : inactiveColor}
+                  />
+                  {route.name === "bag" && bagCount > 0 ? (
+                    <Animated.View
+                      entering={FadeIn.duration(motion.duration.tap)}
+                      exiting={FadeOut.duration(motion.duration.tap)}
                       style={[
-                        styles.badgeText,
-                        tabularNums,
-                        { color: colors.onPrimary },
+                        styles.badge,
+                        badgeAnimatedStyle,
+                        {
+                          backgroundColor: colors.primary,
+                          borderColor: colors.surface,
+                        },
                       ]}
                     >
-                      {badgeText}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
+                      <Text
+                        style={[
+                          styles.badgeText,
+                          tabularNums,
+                          { color: colors.onPrimary },
+                        ]}
+                      >
+                        {badgeText}
+                      </Text>
+                    </Animated.View>
+                  ) : null}
+                </View>
 
-              <Text
-                style={[
-                  styles.label,
-                  {
-                    color: isFocused ? activeColor : inactiveColor,
-                    fontWeight: isFocused ? "700" : "500",
-                  },
-                ]}
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.35}
-              >
-                {meta.label}
-              </Text>
-            </View>
-          </Pressable>
-        );
-      })}
-    </View>
+                <Text
+                  style={[
+                    styles.label,
+                    {
+                      color: isFocused ? activeColor : inactiveColor,
+                      fontWeight: isFocused ? "700" : "500",
+                    },
+                  ]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.35}
+                >
+                  {meta.label}
+                </Text>
+              </View>
+            </PressableScale>
+          );
+        })}
+      </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   bar: {
-    flexDirection: "row",
-    alignItems: "stretch",
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopLeftRadius: 0,
     borderTopRightRadius: 0,
@@ -187,6 +287,19 @@ const styles = StyleSheet.create({
         backdropFilter: "blur(14px)",
       },
     }),
+  },
+  tabsRow: {
+    position: "relative",
+    flexDirection: "row",
+    alignItems: "stretch",
+  },
+  activeIndicator: {
+    position: "absolute",
+    top: 2,
+    bottom: 2,
+    left: 0,
+    borderRadius: radius.md,
+    borderWidth: 1,
   },
   tabPressable: {
     flex: 1,
@@ -199,16 +312,11 @@ const styles = StyleSheet.create({
     maxWidth: 88,
     minHeight: touchTarget.minIcon,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: "transparent",
     paddingVertical: 5,
     paddingHorizontal: 6,
     alignItems: "center",
     justifyContent: "center",
     gap: 2,
-  },
-  tabPillActive: {
-    transform: [{ scale: 0.98 }],
   },
   iconWrap: {
     position: "relative",
