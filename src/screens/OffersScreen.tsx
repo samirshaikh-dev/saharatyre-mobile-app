@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Platform,
   RefreshControl,
   StyleSheet,
   Text,
@@ -108,6 +109,7 @@ export function OffersScreen() {
         initialNumToRender={8}
         maxToRenderPerBatch={8}
         windowSize={5}
+        removeClippedSubviews={Platform.OS === "android"}
         contentContainerStyle={[
           styles.listContent,
           offerTyres.length === 0 && styles.emptyContainer,

@@ -161,6 +161,7 @@ export function SaharaTabBar({
                   },
                 ]}
                 numberOfLines={1}
+                maxFontSizeMultiplier={1.35}
               >
                 {meta.label}
               </Text>

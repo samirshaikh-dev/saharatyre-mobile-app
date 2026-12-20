@@ -176,10 +176,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    flexWrap: "wrap",
     gap: spacing.sm,
   },
   info: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 150,
     gap: 6,
   },
   pillRow: {

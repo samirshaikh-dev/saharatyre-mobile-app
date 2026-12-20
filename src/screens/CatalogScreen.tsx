@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Platform,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Pressable,
@@ -189,6 +190,7 @@ export function CatalogScreen() {
         initialNumToRender={8}
         maxToRenderPerBatch={8}
         windowSize={5}
+        removeClippedSubviews={Platform.OS === "android"}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         onScroll={handleScroll}
