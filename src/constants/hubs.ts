@@ -1,21 +1,24 @@
 import type { HubId, HubInfo, VapiArea } from "@/types/tyre";
 
+export const INQUIRY_WHATSAPP_DIGITS = "918320927182";
+export const INQUIRY_DISPLAY_PHONE = "+91 83209 27182";
+
 export const VAPI_HUBS: Record<HubId, HubInfo> = {
   hub1: {
     id: "hub1",
     shortName: "Char Rasta · GIDC",
     label: "Hub 1 — Char Rasta",
     address: "Char Rasta, Phase 1 GIDC, Vapi",
-    whatsappDigits: "919377158216",
-    displayPhone: "+91 93771 58216",
+    whatsappDigits: INQUIRY_WHATSAPP_DIGITS,
+    displayPhone: INQUIRY_DISPLAY_PHONE,
   },
   hub2: {
     id: "hub2",
     shortName: "J-Type Road",
     label: "Hub 2 — J-Type Road",
     address: "J-Type Road, Vapi",
-    whatsappDigits: "917490052234",
-    displayPhone: "+91 74900 52234",
+    whatsappDigits: INQUIRY_WHATSAPP_DIGITS,
+    displayPhone: INQUIRY_DISPLAY_PHONE,
   },
 };
 
