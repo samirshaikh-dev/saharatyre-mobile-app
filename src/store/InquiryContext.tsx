@@ -10,12 +10,9 @@ import {
 
 import {
   getLastVehicleFilter,
-  getSavedHubId,
-  saveHubId,
   saveLastVehicleFilter,
 } from "@/services/tyreApi";
 import type {
-  HubId,
   InquiryItem,
   Tyre,
   VapiArea,
@@ -26,7 +23,6 @@ import { calculateInquiryTotals, type InquiryTotals } from "@/utils/whatsapp";
 interface InquiryContextValue {
   items: InquiryItem[];
   totals: InquiryTotals;
-  selectedHubId: HubId;
   selectedArea: VapiArea | null;
   lastPickFilter: VehicleFilter | null;
   getItem: (tyreId: string) => InquiryItem | undefined;
@@ -38,7 +34,6 @@ interface InquiryContextValue {
   ) => void;
   decrementTyre: (tyreId: string) => void;
   toggleFitting: (tyreId: string) => void;
-  setSelectedHubId: (hubId: HubId) => void;
   setSelectedArea: (area: VapiArea | null) => void;
   rememberVehicleFilter: (filter: VehicleFilter) => void;
   clearBag: () => void;
@@ -48,7 +43,6 @@ const InquiryContext = createContext<InquiryContextValue | null>(null);
 
 export function InquiryProvider({ children }: PropsWithChildren) {
   const [items, setItems] = useState<InquiryItem[]>([]);
-  const [selectedHubId, setSelectedHubIdState] = useState<HubId>("hub1");
   const [selectedArea, setSelectedArea] = useState<VapiArea | null>("GIDC");
   const [lastPickFilter, setLastPickFilter] = useState<VehicleFilter | null>(
     null
@@ -57,13 +51,9 @@ export function InquiryProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     let active = true;
     void (async () => {
-      const [savedFilter, savedHub] = await Promise.all([
-        getLastVehicleFilter(),
-        getSavedHubId(),
-      ]);
+      const savedFilter = await getLastVehicleFilter();
       if (!active) return;
       if (savedFilter) setLastPickFilter(savedFilter);
-      if (savedHub) setSelectedHubIdState(savedHub);
     })();
     return () => {
       active = false;
@@ -161,11 +151,6 @@ export function InquiryProvider({ children }: PropsWithChildren) {
     );
   }, []);
 
-  const setSelectedHubId = useCallback((hubId: HubId) => {
-    setSelectedHubIdState(hubId);
-    void saveHubId(hubId);
-  }, []);
-
   const rememberVehicleFilter = useCallback((filter: VehicleFilter) => {
     if (filter !== "all") {
       setLastPickFilter(filter);
@@ -183,7 +168,6 @@ export function InquiryProvider({ children }: PropsWithChildren) {
     () => ({
       items,
       totals,
-      selectedHubId,
       selectedArea,
       lastPickFilter,
       getItem,
@@ -191,7 +175,6 @@ export function InquiryProvider({ children }: PropsWithChildren) {
       setTyreQuantity,
       decrementTyre,
       toggleFitting,
-      setSelectedHubId,
       setSelectedArea,
       rememberVehicleFilter,
       clearBag,
@@ -199,7 +182,6 @@ export function InquiryProvider({ children }: PropsWithChildren) {
     [
       items,
       totals,
-      selectedHubId,
       selectedArea,
       lastPickFilter,
       getItem,
@@ -207,7 +189,6 @@ export function InquiryProvider({ children }: PropsWithChildren) {
       setTyreQuantity,
       decrementTyre,
       toggleFitting,
-      setSelectedHubId,
       rememberVehicleFilter,
       clearBag,
     ]

@@ -17,7 +17,7 @@ import { StatusPill } from "@/components/ui/StatusPill";
 import {
   DEFAULT_FITTING_FEE_INR,
   FREE_FITTING_TYRE_THRESHOLD,
-} from "@/constants/hubs";
+} from "@/constants/shop";
 import { useTheme } from "@/hooks";
 import { radius, spacing, touchTarget, typography } from "@/theme";
 import type { Tyre, TyrePosition } from "@/types/tyre";

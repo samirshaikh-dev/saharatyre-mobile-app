@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "saharatyre",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "ios": {},
     "android": {
       "adaptiveIcon": {

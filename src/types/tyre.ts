@@ -6,18 +6,7 @@ export type TyreCondition = "new" | "used";
 
 export type TyrePosition = "front" | "rear" | "front_rear";
 
-export type HubId = "hub1" | "hub2";
-
 export type VapiArea = "Chala" | "GIDC" | "Gunjan" | "NH-48";
-
-export interface HubInfo {
-  id: HubId;
-  shortName: string;
-  label: string;
-  address: string;
-  whatsappDigits: string;
-  displayPhone: string;
-}
 
 export interface TyreSpecs {
   dotCode?: string;
@@ -41,8 +30,6 @@ export interface Tyre {
   /** Optional MRP / original price in INR used to compute real savings. */
   mrp?: number | null;
   inStock: boolean;
-  /** Hubs where this tyre is currently ready for same-day pickup/fitting. */
-  availableHubs: HubId[];
   /** Optional product photo URL; cards gracefully fall back to a tread emblem. */
   imageUrl?: string | null;
   /** Short popular vehicle compatibility hint (e.g., "Activa · Jupiter · Access"). */

@@ -13,7 +13,6 @@ export const SEED_TYRES: Tyre[] = [
     price: 1380,
     mrp: 1550,
     inStock: true,
-    availableHubs: ["hub1", "hub2"],
     popularFitment: "Activa · Jupiter · Access 125",
     fittingFee: 100,
     specs: {
@@ -36,7 +35,6 @@ export const SEED_TYRES: Tyre[] = [
     price: 1290,
     mrp: 1440,
     inStock: true,
-    availableHubs: ["hub1", "hub2"],
     popularFitment: "Activa 6G · Dio · Pleasure+",
     fittingFee: 100,
     specs: {
@@ -59,7 +57,6 @@ export const SEED_TYRES: Tyre[] = [
     price: 1180,
     mrp: 1320,
     inStock: true,
-    availableHubs: ["hub1"],
     popularFitment: "NTorq · Burgman · Fascino",
     fittingFee: 100,
     specs: {
@@ -82,7 +79,6 @@ export const SEED_TYRES: Tyre[] = [
     price: 650,
     mrp: null,
     inStock: true,
-    availableHubs: ["hub1", "hub2"],
     popularFitment: "Activa · Maestro · Dio (80%+ Tread)",
     fittingFee: 80,
     specs: {
@@ -105,7 +101,6 @@ export const SEED_TYRES: Tyre[] = [
     price: 2350,
     mrp: 2620,
     inStock: true,
-    availableHubs: ["hub1", "hub2"],
     popularFitment: "Pulsar 150 · Apache RTR · Unicorn",
     fittingFee: 120,
     specs: {
@@ -128,7 +123,6 @@ export const SEED_TYRES: Tyre[] = [
     price: 1620,
     mrp: 1790,
     inStock: true,
-    availableHubs: ["hub1", "hub2"],
     popularFitment: "Splendor+ · Shine · Platina",
     fittingFee: 100,
     specs: {
@@ -151,7 +145,6 @@ export const SEED_TYRES: Tyre[] = [
     price: 1890,
     mrp: 2100,
     inStock: true,
-    availableHubs: ["hub2"],
     popularFitment: "FZ-S · Pulsar NS · Gixxer",
     fittingFee: 120,
     specs: {
@@ -174,7 +167,6 @@ export const SEED_TYRES: Tyre[] = [
     price: null,
     mrp: null,
     inStock: true,
-    availableHubs: ["hub1", "hub2"],
     popularFitment: "Pulsar 180/220 · Royal Enfield · FZ",
     fittingFee: 120,
     specs: {
@@ -197,7 +189,6 @@ export const SEED_TYRES: Tyre[] = [
     price: 720,
     mrp: null,
     inStock: true,
-    availableHubs: ["hub1"],
     popularFitment: "Splendor · Passion · HF Deluxe (Tube-Type)",
     fittingFee: 80,
     specs: {

@@ -14,8 +14,7 @@ import { AppIcon } from "@/components/ui/AppIcon";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { StatusPill } from "@/components/ui/StatusPill";
-import { VAPI_HUBS } from "@/constants/hubs";
-import { HubSelector } from "@/features/inquiry/components/HubSelector";
+import { INQUIRY_DISPLAY_PHONE } from "@/constants/shop";
 import { InquiryItemRow } from "@/features/inquiry/components/InquiryItemRow";
 import { VapiAreaChips } from "@/features/inquiry/components/VapiAreaChips";
 import { useTheme } from "@/hooks";
@@ -30,18 +29,22 @@ export function InquiryScreen() {
   const {
     items,
     totals,
-    selectedHubId,
     selectedArea,
     addTyre,
     decrementTyre,
     toggleFitting,
-    setSelectedHubId,
     setSelectedArea,
   } = useInquiry();
 
   const [handoffSuccess, setHandoffSuccess] = useState(false);
 
-  const activeHub = VAPI_HUBS[selectedHubId];
+  const handleGoBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/");
+    }
+  };
 
   const handleSendWhatsApp = async () => {
     if (items.length === 0) return;
@@ -53,7 +56,6 @@ export function InquiryScreen() {
     setTimeout(async () => {
       const opened = await openWhatsAppInquiry({
         items,
-        hubId: selectedHubId,
         area: selectedArea,
       });
 
@@ -62,7 +64,7 @@ export function InquiryScreen() {
       if (!opened) {
         Alert.alert(
           "WhatsApp Not Found",
-          `Could not open WhatsApp automatically. Call or message ${activeHub.label} at ${activeHub.displayPhone}.`
+          `Could not open WhatsApp automatically. Call or message SaharaTyre Vapi at ${INQUIRY_DISPLAY_PHONE}.`
         );
       }
     }, 260);
@@ -73,7 +75,7 @@ export function InquiryScreen() {
       {/* Top Bar */}
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={handleGoBack}
           accessibilityRole="button"
           accessibilityLabel="Back to tyre catalog"
           style={[
@@ -114,7 +116,7 @@ export function InquiryScreen() {
           </Text>
           <PrimaryButton
             label="Browse 2W Tyres"
-            onPress={() => router.back()}
+            onPress={handleGoBack}
             style={styles.browseBtn}
           />
         </View>
@@ -186,12 +188,6 @@ export function InquiryScreen() {
               ) : null}
             </View>
 
-            {/* Hub 1 vs Hub 2 Selector */}
-            <HubSelector
-              selectedHubId={selectedHubId}
-              onSelectHub={setSelectedHubId}
-            />
-
             {/* One-Tap Vapi Area Chips */}
             <VapiAreaChips
               selectedArea={selectedArea}
@@ -214,8 +210,8 @@ export function InquiryScreen() {
                 color={colors.success}
               />
               <Text style={[typography.body, styles.noteText, { color: colors.text }]}>
-                Confirmed on WhatsApp — no online payment needed. Pay directly at{" "}
-                {activeHub.shortName} after checking your tyre.
+                Confirmed on WhatsApp — no online payment needed. Pay directly at
+                our Vapi shop after checking your tyre.
               </Text>
             </View>
           </ScrollView>

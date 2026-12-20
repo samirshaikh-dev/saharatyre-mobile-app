@@ -3,11 +3,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { env } from "@/config/env";
 import { SEED_TYRES } from "@/data/seedTyres";
 import { apiRequest } from "@/services/api/client";
-import type { FetchTyresResult, HubId, Tyre, VehicleFilter } from "@/types/tyre";
+import type { FetchTyresResult, Tyre, VehicleFilter } from "@/types/tyre";
 
 const TYRES_CACHE_KEY = "saharatyre:v1:tyres_cache";
 const LAST_PICK_FILTER_KEY = "saharatyre:v1:last_pick_filter";
-const SELECTED_HUB_KEY = "saharatyre:v1:selected_hub";
 
 interface CachedTyresPayload {
   tyres: Tyre[];
@@ -122,26 +121,6 @@ export async function saveLastVehicleFilter(
 ): Promise<void> {
   try {
     await AsyncStorage.setItem(LAST_PICK_FILTER_KEY, filter);
-  } catch {
-    // Non-critical preference.
-  }
-}
-
-export async function getSavedHubId(): Promise<HubId | null> {
-  try {
-    const value = await AsyncStorage.getItem(SELECTED_HUB_KEY);
-    if (value === "hub1" || value === "hub2") {
-      return value;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-export async function saveHubId(hubId: HubId): Promise<void> {
-  try {
-    await AsyncStorage.setItem(SELECTED_HUB_KEY, hubId);
   } catch {
     // Non-critical preference.
   }

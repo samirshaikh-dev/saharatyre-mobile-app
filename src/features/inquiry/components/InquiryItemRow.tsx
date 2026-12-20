@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { AppIcon } from "@/components/ui/AppIcon";
 import { StatusPill } from "@/components/ui/StatusPill";
-import { DEFAULT_FITTING_FEE_INR } from "@/constants/hubs";
+import { DEFAULT_FITTING_FEE_INR } from "@/constants/shop";
 import { useTheme } from "@/hooks";
 import { radius, spacing, touchTarget, typography } from "@/theme";
 import type { InquiryItem, Tyre } from "@/types/tyre";

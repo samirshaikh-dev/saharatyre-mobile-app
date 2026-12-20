@@ -27,13 +27,11 @@ export function CatalogScreen() {
   const { colors } = useTheme();
   const {
     totals,
-    selectedHubId,
     lastPickFilter,
     getItem,
     addTyre,
     setTyreQuantity,
     decrementTyre,
-    setSelectedHubId,
     rememberVehicleFilter,
   } = useInquiry();
 
@@ -94,10 +92,6 @@ export function CatalogScreen() {
     [rememberVehicleFilter]
   );
 
-  const handleToggleHub = useCallback(() => {
-    setSelectedHubId(selectedHubId === "hub1" ? "hub2" : "hub1");
-  }, [selectedHubId, setSelectedHubId]);
-
   const handleVoiceSearch = useCallback(() => {
     Alert.alert(
       "Voice Search",
@@ -115,11 +109,7 @@ export function CatalogScreen() {
   return (
     <Screen edges={["top"]}>
       <View style={styles.headerWrap}>
-        <CatalogHeader
-          selectedHubId={selectedHubId}
-          onToggleHub={handleToggleHub}
-          onPressVoiceSearch={handleVoiceSearch}
-        />
+        <CatalogHeader onPressVoiceSearch={handleVoiceSearch} />
       </View>
 
       <FlatList

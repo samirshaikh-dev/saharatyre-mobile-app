@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { AppIcon } from "@/components/ui/AppIcon";
-import { VAPI_AREAS } from "@/constants/hubs";
+import { VAPI_AREAS } from "@/constants/shop";
 import { useTheme } from "@/hooks";
 import { radius, spacing, touchTarget, typography } from "@/theme";
 import type { VapiArea } from "@/types/tyre";

@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppIcon } from "@/components/ui/AppIcon";
-import { FREE_FITTING_TYRE_THRESHOLD } from "@/constants/hubs";
+import { FREE_FITTING_TYRE_THRESHOLD } from "@/constants/shop";
 import { useTheme } from "@/hooks";
 import { radius, spacing, touchTarget, typography } from "@/theme";
 import { triggerLightHaptic } from "@/utils/haptics";

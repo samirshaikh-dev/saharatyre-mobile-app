@@ -1,9 +1,9 @@
 import {
   DEFAULT_FITTING_FEE_INR,
   FREE_FITTING_TYRE_THRESHOLD,
-  VAPI_HUBS,
-} from "../constants/hubs";
-import type { HubId, InquiryItem, Tyre, VapiArea } from "../types/tyre";
+  INQUIRY_WHATSAPP_DIGITS,
+} from "../constants/shop";
+import type { InquiryItem, Tyre, VapiArea } from "../types/tyre";
 
 export function hasFixedPrice(tyre: Pick<Tyre, "price">): boolean {
   return typeof tyre.price === "number" && tyre.price > 0;
@@ -78,7 +78,6 @@ export function calculateInquiryTotals(items: InquiryItem[]): InquiryTotals {
 
 export interface BuildInquiryMessageParams {
   items: InquiryItem[];
-  hubId: HubId;
   area: VapiArea | null;
 }
 
@@ -87,16 +86,11 @@ export interface BuildInquiryMessageParams {
  */
 export function formatWhatsAppInquiryMessage({
   items,
-  hubId,
   area,
 }: BuildInquiryMessageParams): string {
-  const hub = VAPI_HUBS[hubId];
   const totals = calculateInquiryTotals(items);
 
-  const lines: string[] = [
-    "Hi SaharaTyre Vapi,",
-    `Hub: ${hub.label} (${hub.address})`,
-  ];
+  const lines: string[] = ["Hi SaharaTyre Vapi,"];
 
   if (area) {
     lines.push(`My Vapi Area: ${area}`);
@@ -141,7 +135,6 @@ export function formatWhatsAppInquiryMessage({
 }
 
 export function buildWhatsAppUrl(params: BuildInquiryMessageParams): string {
-  const hub = VAPI_HUBS[params.hubId];
   const message = formatWhatsAppInquiryMessage(params);
-  return `https://wa.me/${hub.whatsappDigits}?text=${encodeURIComponent(message)}`;
+  return `https://wa.me/${INQUIRY_WHATSAPP_DIGITS}?text=${encodeURIComponent(message)}`;
 }
