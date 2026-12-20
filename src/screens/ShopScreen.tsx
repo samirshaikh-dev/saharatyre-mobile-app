@@ -3,7 +3,6 @@ import * as Linking from "expo-linking";
 import { useState } from "react";
 import {
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,12 +11,12 @@ import {
 
 import logoSource from "@/assets/images/logo.png";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { PressableScale } from "@/components/ui/PressableScale";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { SHOP_CONFIG } from "@/constants/shop";
 import { useTheme } from "@/hooks";
 import { radius, screenPadding, spacing, touchTarget, typography } from "@/theme";
-import { triggerLightHaptic, triggerSelectionHaptic } from "@/utils/haptics";
 
 type LanguageCode = "en" | "hi" | "gu";
 
@@ -61,7 +60,6 @@ export function ShopScreen() {
   };
 
   const handleDirections = () => {
-    triggerLightHaptic();
     void openExternal(
       SHOP_CONFIG.mapUrl,
       `Could not open Maps. Search "${SHOP_CONFIG.name}, ${SHOP_CONFIG.city}".`
@@ -69,7 +67,6 @@ export function ShopScreen() {
   };
 
   const handleSelectLanguage = (code: LanguageCode) => {
-    triggerSelectionHaptic();
     setSelectedLang(code);
   };
 
@@ -136,16 +133,14 @@ export function ShopScreen() {
               />
             </View>
 
-            <Pressable
+            <PressableScale
               onPress={handleDirections}
               accessibilityRole="button"
               accessibilityLabel="Open directions in Maps"
-              style={({ pressed }) => [
+              style={[
                 styles.directionsBtn,
                 {
-                  backgroundColor: pressed
-                    ? colors.backgroundSubtle
-                    : colors.surface,
+                  backgroundColor: colors.surface,
                   borderColor: colors.border,
                   shadowColor: colors.neumorphicShadow,
                 },
@@ -165,7 +160,7 @@ export function ShopScreen() {
               >
                 Directions
               </Text>
-            </Pressable>
+            </PressableScale>
           </View>
         </View>
 
@@ -301,7 +296,7 @@ export function ShopScreen() {
             {LANGUAGE_OPTIONS.map((option) => {
               const isSelected = selectedLang === option.code;
               return (
-                <Pressable
+                <PressableScale
                   key={option.code}
                   onPress={() => handleSelectLanguage(option.code)}
                   accessibilityRole="button"
@@ -329,7 +324,7 @@ export function ShopScreen() {
                   >
                     {option.label}
                   </Text>
-                </Pressable>
+                </PressableScale>
               );
             })}
           </View>

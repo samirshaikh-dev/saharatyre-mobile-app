@@ -1,15 +1,78 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import Animated, {
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 
 import { AppIcon } from "@/components/ui/AppIcon";
+import { PressableScale } from "@/components/ui/PressableScale";
 import { VAPI_AREAS } from "@/constants/shop";
-import { useTheme } from "@/hooks";
-import { radius, spacing, touchTarget, typography } from "@/theme";
+import { useMotionEnabled, useTheme } from "@/hooks";
+import { motion, radius, spacing, touchTarget, typography } from "@/theme";
 import type { VapiArea } from "@/types/tyre";
-import { triggerSelectionHaptic } from "@/utils/haptics";
 
 interface VapiAreaChipsProps {
   selectedArea: VapiArea | null;
   onSelectArea: (area: VapiArea | null) => void;
+}
+
+interface AreaChipProps {
+  area: VapiArea;
+  isSelected: boolean;
+  onPress: () => void;
+}
+
+function AreaChip({ area, isSelected, onPress }: AreaChipProps) {
+  const { colors } = useTheme();
+  const motionEnabled = useMotionEnabled();
+  const progress = useSharedValue(isSelected ? 1 : 0);
+
+  useEffect(() => {
+    progress.set(
+      motionEnabled
+        ? withTiming(isSelected ? 1 : 0, { duration: motion.duration.tap })
+        : isSelected
+          ? 1
+          : 0
+    );
+  }, [isSelected, motionEnabled, progress]);
+
+  const chipAnimStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(
+      progress.value,
+      [0, 1],
+      [colors.surface, colors.primary]
+    ),
+    borderColor: interpolateColor(
+      progress.value,
+      [0, 1],
+      [colors.border, colors.primary]
+    ),
+  }));
+
+  return (
+    <PressableScale
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: isSelected }}
+      accessibilityLabel={`Vapi area ${area}`}
+    >
+      <Animated.View style={[styles.chip, chipAnimStyle]}>
+        <Text
+          style={[
+            typography.bodyMedium,
+            styles.chipLabel,
+            { color: isSelected ? colors.onPrimary : colors.text },
+          ]}
+        >
+          {area}
+        </Text>
+      </Animated.View>
+    </PressableScale>
+  );
 }
 
 export function VapiAreaChips({
@@ -37,35 +100,12 @@ export function VapiAreaChips({
         {VAPI_AREAS.map((area) => {
           const isSelected = selectedArea === area;
           return (
-            <Pressable
+            <AreaChip
               key={area}
-              onPress={() => {
-                triggerSelectionHaptic();
-                onSelectArea(isSelected ? null : area);
-              }}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isSelected }}
-              accessibilityLabel={`Vapi area ${area}`}
-              style={[
-                styles.chip,
-                {
-                  backgroundColor: isSelected
-                    ? colors.primary
-                    : colors.surface,
-                  borderColor: isSelected ? colors.primary : colors.border,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  typography.bodyMedium,
-                  styles.chipLabel,
-                  { color: isSelected ? colors.onPrimary : colors.text },
-                ]}
-              >
-                {area}
-              </Text>
-            </Pressable>
+              area={area}
+              isSelected={isSelected}
+              onPress={() => onSelectArea(isSelected ? null : area)}
+            />
           );
         })}
       </View>

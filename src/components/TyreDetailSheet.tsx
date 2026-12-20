@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppIcon } from "@/components/ui/AppIcon";
+import { PressableScale } from "@/components/ui/PressableScale";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { StatusPill } from "@/components/ui/StatusPill";
 import {
@@ -19,9 +20,8 @@ import {
   FREE_FITTING_TYRE_THRESHOLD,
 } from "@/constants/shop";
 import { useTheme } from "@/hooks";
-import { radius, spacing, touchTarget, typography } from "@/theme";
+import { haptics, radius, spacing, touchTarget, typography } from "@/theme";
 import type { Tyre, TyrePosition } from "@/types/tyre";
-import { triggerLightHaptic, triggerSelectionHaptic } from "@/utils/haptics";
 import { formatINR, hasFixedPrice } from "@/utils/whatsapp";
 
 interface TyreDetailSheetProps {
@@ -71,7 +71,6 @@ function TyreDetailSheetInner({
   const specs = tyre.specs;
 
   const handleToggleFitting = (nextValue: boolean) => {
-    triggerSelectionHaptic();
     setLocalFitting(nextValue);
     if (quantity > 0) {
       onUpdateItem(tyre, quantity, nextValue);
@@ -79,12 +78,12 @@ function TyreDetailSheetInner({
   };
 
   const handleIncrement = () => {
-    triggerLightHaptic();
+    haptics.light();
     onUpdateItem(tyre, Math.min(quantity + 1, 10), localFitting);
   };
 
   const handleDecrement = () => {
-    triggerLightHaptic();
+    haptics.light();
     onUpdateItem(tyre, Math.max(quantity - 1, 0), localFitting);
   };
 
@@ -133,7 +132,7 @@ function TyreDetailSheetInner({
                   (tyre.vehicleType === "bike" ? "Bike Tyre" : "Scooty Tyre")}
               </Text>
             </View>
-            <Pressable
+            <PressableScale
               onPress={onClose}
               accessibilityRole="button"
               accessibilityLabel="Close details"
@@ -143,7 +142,7 @@ function TyreDetailSheetInner({
               ]}
             >
               <AppIcon name="close" size={22} color={colors.text} />
-            </Pressable>
+            </PressableScale>
           </View>
 
           <ScrollView
@@ -233,7 +232,7 @@ function TyreDetailSheetInner({
             </View>
 
             {/* Fitting Add-On Toggle */}
-            <Pressable
+            <PressableScale
               onPress={() => handleToggleFitting(!localFitting)}
               accessibilityRole="switch"
               accessibilityState={{ checked: localFitting }}
@@ -275,7 +274,7 @@ function TyreDetailSheetInner({
                 trackColor={{ false: colors.border, true: colors.primary }}
                 thumbColor={colors.onPrimary}
               />
-            </Pressable>
+            </PressableScale>
 
             {/* Collapsed Technical Specs (DOT / CPKM) */}
             {specs ? (
@@ -288,9 +287,8 @@ function TyreDetailSheetInner({
                   },
                 ]}
               >
-                <Pressable
+                <PressableScale
                   onPress={() => {
-                    triggerSelectionHaptic();
                     setSpecsExpanded((prev) => !prev);
                   }}
                   accessibilityRole="button"
@@ -313,7 +311,7 @@ function TyreDetailSheetInner({
                     size={22}
                     color={colors.textMuted}
                   />
-                </Pressable>
+                </PressableScale>
 
                 {specsExpanded ? (
                   <View
@@ -349,6 +347,7 @@ function TyreDetailSheetInner({
               <PrimaryButton
                 label="+ Add to Inquiry"
                 icon="plus"
+                haptic="light"
                 disabled={!tyre.inStock}
                 onPress={handleAddFirst}
                 style={styles.fullWidthBtn}
@@ -364,14 +363,14 @@ function TyreDetailSheetInner({
                     },
                   ]}
                 >
-                  <Pressable
+                  <PressableScale
                     onPress={handleDecrement}
                     accessibilityRole="button"
                     accessibilityLabel="Decrease quantity"
                     style={styles.stepperBtn}
                   >
                     <AppIcon name="minus" size={22} color={colors.primary} />
-                  </Pressable>
+                  </PressableScale>
                   <Text
                     style={[
                       typography.specPill,
@@ -381,14 +380,14 @@ function TyreDetailSheetInner({
                   >
                     {quantity}
                   </Text>
-                  <Pressable
+                  <PressableScale
                     onPress={handleIncrement}
                     accessibilityRole="button"
                     accessibilityLabel="Increase quantity"
                     style={styles.stepperBtn}
                   >
                     <AppIcon name="plus" size={22} color={colors.primary} />
-                  </Pressable>
+                  </PressableScale>
                 </View>
 
                 <PrimaryButton
