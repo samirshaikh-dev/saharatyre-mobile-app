@@ -41,11 +41,6 @@ const TAB_META: Record<string, TabMeta> = {
     icon: "tire",
     activeIcon: "tire",
   },
-  offers: {
-    label: "Offers",
-    icon: "tag-outline",
-    activeIcon: "tag",
-  },
   bag: {
     label: "Bag",
     icon: "shopping-outline",

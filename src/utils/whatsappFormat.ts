@@ -33,14 +33,6 @@ export function getTyreSavingsPerUnit(tyre: Pick<Tyre, "price" | "mrp">): number
   return tyre.mrp > (tyre.price ?? 0) ? tyre.mrp - (tyre.price ?? 0) : 0;
 }
 
-export function hasTyreOffer(
-  tyre: Pick<Tyre, "price" | "mrp" | "offerText">
-): boolean {
-  const hasText =
-    typeof tyre.offerText === "string" && tyre.offerText.trim().length > 0;
-  return hasText || getTyreSavingsPerUnit(tyre) > 0;
-}
-
 export interface InquiryTotals {
   totalTyres: number;
   pricedSubtotal: number;
