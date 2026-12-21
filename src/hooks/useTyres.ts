@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState } from "react-native";
 
 import { fetchTyres } from "@/services/tyreApi";
 import type { Tyre, TyreDataSource } from "@/types/tyre";
@@ -9,19 +10,25 @@ export function useTyres() {
   const [cachedAt, setCachedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const appStateRef = useRef<string>(AppState.currentState ?? "active");
+
+  const loadTyres = useCallback(async () => {
+    const result = await fetchTyres();
+    setTyres(result.tyres);
+    setDataSource(result.source);
+    setCachedAt(result.cachedAt);
+  }, []);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      const result = await fetchTyres();
-      setTyres(result.tyres);
-      setDataSource(result.source);
-      setCachedAt(result.cachedAt);
+      await loadTyres();
     } finally {
       setRefreshing(false);
     }
-  }, []);
+  }, [loadTyres]);
 
+  // Initial fetch on app open
   useEffect(() => {
     let active = true;
     void fetchTyres()
@@ -38,6 +45,24 @@ export function useTyres() {
       active = false;
     };
   }, []);
+
+  // Silent automatic refresh whenever the app resumes to foreground
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (nextState) => {
+      const wasBackground =
+        appStateRef.current === "background" ||
+        appStateRef.current === "inactive";
+      appStateRef.current = nextState;
+
+      if (wasBackground && nextState === "active") {
+        void loadTyres();
+      }
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, [loadTyres]);
 
   return { tyres, dataSource, cachedAt, loading, refreshing, refresh };
 }

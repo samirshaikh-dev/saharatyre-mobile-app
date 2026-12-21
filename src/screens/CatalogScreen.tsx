@@ -28,7 +28,7 @@ import {
 import { radius, screenPadding, spacing, typography } from "@/theme";
 import type { Tyre, TyreDataSource, VehicleFilter } from "@/types/tyre";
 
-const STALE_THRESHOLD_MS = 30 * 60 * 1000; // 30 minutes
+const STALE_THRESHOLD_MS = 3 * 60 * 60 * 1000; // 3 hours
 
 function getFreshnessLabel(
   dataSource: TyreDataSource,
@@ -37,31 +37,25 @@ function getFreshnessLabel(
   const isOffline =
     env.apiUrl.trim().length > 0 && dataSource !== "api";
 
+  if (isOffline) {
+    return "Prices may be old";
+  }
+
   if (!cachedAt) {
-    return isOffline ? "Offline" : null;
+    return null;
   }
 
   const parsedMs = Date.parse(cachedAt);
   if (!Number.isFinite(parsedMs)) {
-    return isOffline ? "Offline" : null;
-  }
-
-  const ageMs = Math.max(0, Date.now() - parsedMs);
-  const isStale = ageMs >= STALE_THRESHOLD_MS;
-
-  if (!isOffline && !isStale) {
     return null;
   }
 
-  const minutes = Math.floor(ageMs / 60_000);
-  if (minutes < 1) return "Offline";
-  if (minutes < 60) return `Updated ${minutes}m ago`;
+  const ageMs = Math.max(0, Date.now() - parsedMs);
+  if (ageMs >= STALE_THRESHOLD_MS) {
+    return "Prices may be old";
+  }
 
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `Updated ${hours}h ago`;
-
-  const days = Math.floor(hours / 24);
-  return `Updated ${days}d ago`;
+  return null;
 }
 
 export function CatalogScreen() {
@@ -86,12 +80,11 @@ export function CatalogScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTyre, setSelectedTyre] = useState<Tyre | null>(null);
   const [showVoiceNotice, setShowVoiceNotice] = useState(false);
+  const [headerHeight, setHeaderHeight] = useState(192);
   const [bagBarHeight, setBagBarHeight] = useState(0);
 
   // Auto-select the customer's last picked vehicle on open (Last Vehicle Memory)
-  const rawFilter = selectedFilter ?? lastPickFilter;
-  const activeFilter: VehicleFilter =
-    rawFilter === "bike" || rawFilter === "scooty" ? rawFilter : "bike";
+  const activeFilter: VehicleFilter = selectedFilter ?? lastPickFilter ?? "all";
 
   const searchFilteredTyres = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -121,11 +114,12 @@ export function CatalogScreen() {
     return { all: searchFilteredTyres.length, bike, scooty };
   }, [searchFilteredTyres]);
 
-  const filteredTyres = useMemo(
-    () =>
-      searchFilteredTyres.filter((tyre) => tyre.vehicleType === activeFilter),
-    [searchFilteredTyres, activeFilter]
-  );
+  const filteredTyres = useMemo(() => {
+    if (activeFilter === "all") return searchFilteredTyres;
+    return searchFilteredTyres.filter(
+      (tyre) => tyre.vehicleType === activeFilter
+    );
+  }, [searchFilteredTyres, activeFilter]);
 
   const handleSelectFilter = useCallback(
     (filter: VehicleFilter) => {
@@ -176,18 +170,19 @@ export function CatalogScreen() {
 
   return (
     <Screen edges={["top"]}>
-      <CatalogHeader
-        searchQuery={searchQuery}
-        onChangeSearchQuery={setSearchQuery}
-        onPressVoiceSearch={handleVoiceSearch}
-        isVoiceActive={showVoiceNotice}
-        freshnessLabel={freshnessLabel}
-        activeFilter={activeFilter}
-        counts={counts}
-        onSelectFilter={handleSelectFilter}
-      />
+      <View style={styles.bodyWrap}>
+        <CatalogHeader
+          searchQuery={searchQuery}
+          onChangeSearchQuery={setSearchQuery}
+          onPressVoiceSearch={handleVoiceSearch}
+          isVoiceActive={showVoiceNotice}
+          freshnessLabel={freshnessLabel}
+          activeFilter={activeFilter}
+          counts={counts}
+          onSelectFilter={handleSelectFilter}
+          onHeightChange={setHeaderHeight}
+        />
 
-      <View style={styles.listWrap}>
         <Animated.FlatList
           data={filteredTyres}
           keyExtractor={(item) => item.id}
@@ -201,7 +196,10 @@ export function CatalogScreen() {
           scrollEventThrottle={16}
           contentContainerStyle={[
             styles.listContent,
-            { paddingBottom: bottomClearance },
+            {
+              paddingTop: headerHeight + spacing.sm,
+              paddingBottom: bottomClearance,
+            },
           ]}
           ItemSeparatorComponent={renderSeparator}
           showsVerticalScrollIndicator={false}
@@ -210,6 +208,7 @@ export function CatalogScreen() {
               refreshing={refreshing}
               onRefresh={() => void refresh()}
               tintColor={colors.primary}
+              progressViewOffset={headerHeight}
             />
           }
           ListHeaderComponent={
@@ -311,12 +310,12 @@ export function CatalogScreen() {
 }
 
 const styles = StyleSheet.create({
-  listWrap: {
+  bodyWrap: {
     flex: 1,
+    position: "relative",
   },
   listContent: {
     paddingHorizontal: screenPadding.compact,
-    paddingTop: spacing.sm + 2,
   },
   listHeader: {
     gap: spacing.sm + 2,

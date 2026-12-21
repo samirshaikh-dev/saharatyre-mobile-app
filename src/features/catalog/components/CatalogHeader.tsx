@@ -1,6 +1,14 @@
-import { useMemo } from "react";
-import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { useMemo, useState } from "react";
+import {
+  Platform,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type LayoutChangeEvent,
+} from "react-native";
 import Animated, {
+  interpolate,
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
@@ -15,6 +23,7 @@ import {
   type SegmentedToggleOption,
 } from "@/components/ui/SegmentedToggle";
 import { useMotionEnabled, useTheme } from "@/hooks";
+import { useOptionalScrollTabBar } from "@/store/ScrollTabBarContext";
 import { motion, radius, screenPadding, spacing } from "@/theme";
 import type { VehicleFilter } from "@/types/tyre";
 
@@ -27,7 +36,10 @@ interface CatalogHeaderProps {
   activeFilter: VehicleFilter;
   counts: Record<VehicleFilter, number>;
   onSelectFilter: (filter: VehicleFilter) => void;
+  onHeightChange?: (height: number) => void;
 }
+
+const SEARCH_ROW_COLLAPSE_PX = 58;
 
 export function CatalogHeader({
   searchQuery,
@@ -38,20 +50,26 @@ export function CatalogHeader({
   activeFilter,
   counts,
   onSelectFilter,
+  onHeightChange,
 }: CatalogHeaderProps) {
   const { colors } = useTheme();
   const motionEnabled = useMotionEnabled();
+  const scrollTabBar = useOptionalScrollTabBar();
   const focusProgress = useSharedValue(0);
+  const [searchFocused, setSearchFocused] = useState(false);
+
+  const keepSearchVisible = searchFocused || searchQuery.length > 0;
 
   const vehicleOptions = useMemo<readonly SegmentedToggleOption<VehicleFilter>[]>(
     () => [
+      { value: "all", label: "All", icon: "tire", count: counts.all },
       { value: "bike", label: "Bike", icon: "motorbike", count: counts.bike },
       { value: "scooty", label: "Scooty", icon: "moped", count: counts.scooty },
     ],
-    [counts.bike, counts.scooty]
+    [counts.all, counts.bike, counts.scooty]
   );
 
-  const searchBarAnimStyle = useAnimatedStyle(() => ({
+  const searchBarBorderStyle = useAnimatedStyle(() => ({
     borderColor: interpolateColor(
       focusProgress.value,
       [0, 1],
@@ -59,61 +77,101 @@ export function CatalogHeader({
     ),
   }));
 
+  const searchRowCollapseStyle = useAnimatedStyle(() => {
+    if (!motionEnabled || !scrollTabBar || keepSearchVisible) {
+      return {
+        opacity: 1,
+        transform: [{ translateY: 0 }],
+      };
+    }
+    const hidden = scrollTabBar.tabBarHidden.value;
+    return {
+      opacity: interpolate(hidden, [0, 1], [1, 0]),
+      transform: [
+        { translateY: interpolate(hidden, [0, 1], [0, -SEARCH_ROW_COLLAPSE_PX]) },
+      ],
+    };
+  }, [motionEnabled, scrollTabBar, keepSearchVisible]);
+
+  const toggleShiftStyle = useAnimatedStyle(() => {
+    if (!motionEnabled || !scrollTabBar || keepSearchVisible) {
+      return { transform: [{ translateY: 0 }] };
+    }
+    const hidden = scrollTabBar.tabBarHidden.value;
+    return {
+      transform: [
+        { translateY: interpolate(hidden, [0, 1], [0, -SEARCH_ROW_COLLAPSE_PX]) },
+      ],
+    };
+  }, [motionEnabled, scrollTabBar, keepSearchVisible]);
+
   const handleFocus = () => {
+    setSearchFocused(true);
     focusProgress.set(
-      motionEnabled
-        ? withTiming(1, { duration: motion.duration.tap })
-        : 1
+      motionEnabled ? withTiming(1, { duration: motion.duration.tap }) : 1
     );
   };
 
   const handleBlur = () => {
+    setSearchFocused(false);
     focusProgress.set(
-      motionEnabled
-        ? withTiming(0, { duration: motion.duration.tap })
-        : 0
+      motionEnabled ? withTiming(0, { duration: motion.duration.tap }) : 0
     );
+  };
+
+  const handleHeaderLayout = (event: LayoutChangeEvent) => {
+    const h = Math.ceil(event.nativeEvent.layout.height);
+    if (h > 0) {
+      onHeightChange?.(h);
+    }
   };
 
   return (
     <View
-      style={[
-        styles.wrapper,
-        {
-          backgroundColor: colors.surfaceScrim,
-          borderBottomColor: colors.border,
-        },
-      ]}
+      pointerEvents="box-none"
+      onLayout={handleHeaderLayout}
+      style={styles.wrapper}
     >
-      {/* Shared Brand Header */}
-      <BrandHeader
-        showBottomBorder={false}
-        rightSlot={
-          freshnessLabel ? (
-            <View style={styles.freshnessWrap}>
-              <AppIcon
-                name="clock-outline"
-                size={13}
-                color={colors.textSecondary}
-              />
-              <Text
-                style={[styles.freshnessText, { color: colors.textSecondary }]}
-                numberOfLines={1}
-              >
-                {freshnessLabel}
-              </Text>
-            </View>
-          ) : null
-        }
-      />
+      {/* Pinned Shared Brand Header */}
+      <View style={[styles.brandLayer, { backgroundColor: colors.surface }]}>
+        <BrandHeader
+          showBottomBorder={false}
+          rightSlot={
+            freshnessLabel ? (
+              <View style={styles.freshnessWrap}>
+                <AppIcon
+                  name="clock-outline"
+                  size={13}
+                  color={colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.freshnessText,
+                    { color: colors.textSecondary },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {freshnessLabel}
+                </Text>
+              </View>
+            ) : null
+          }
+        />
+      </View>
 
-      {/* Search Bar & Sticky Segmented Vehicle Toggle */}
-      <View style={styles.controlsWrap}>
+      {/* Collapsible Search Bar (slides behind BrandHeader on scroll down) */}
+      <Animated.View
+        style={[
+          styles.searchLayer,
+          { backgroundColor: colors.surface },
+          searchRowCollapseStyle,
+        ]}
+      >
         <Animated.View
           style={[
             styles.searchBar,
             { backgroundColor: colors.surface },
-            searchBarAnimStyle,
+            searchBarBorderStyle,
           ]}
         >
           <AppIcon name="magnify" size={20} color={colors.textMuted} />
@@ -164,31 +222,50 @@ export function CatalogHeader({
             />
           </PressableScale>
         </Animated.View>
+      </Animated.View>
 
+      {/* Pinned Segmented Vehicle Toggle (glides up beneath BrandHeader when search hides) */}
+      <Animated.View
+        style={[
+          styles.toggleLayer,
+          {
+            backgroundColor: colors.surface,
+            borderBottomColor: colors.border,
+          },
+          toggleShiftStyle,
+        ]}
+      >
         <SegmentedToggle
           options={vehicleOptions}
           value={activeFilter}
           onChange={onSelectFilter}
         />
-      </View>
+      </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrapper: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
     zIndex: 10,
-    ...Platform.select({
-      web: {
-        backdropFilter: "blur(14px)",
-      },
-    }),
   },
-  controlsWrap: {
+  brandLayer: {
+    zIndex: 3,
+  },
+  searchLayer: {
+    zIndex: 1,
     paddingHorizontal: screenPadding.compact,
     paddingBottom: spacing.sm + 2,
-    gap: spacing.sm + 2,
+  },
+  toggleLayer: {
+    zIndex: 2,
+    paddingHorizontal: screenPadding.compact,
+    paddingBottom: spacing.sm + 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   freshnessWrap: {
     flexDirection: "row",

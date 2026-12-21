@@ -170,3 +170,10 @@ export function buildWhatsAppUrl(params: BuildInquiryMessageParams): string {
   const message = formatWhatsAppInquiryMessage(params);
   return `https://wa.me/${INQUIRY_WHATSAPP_DIGITS}?text=${encodeURIComponent(message)}`;
 }
+
+export function buildAskPriceWhatsAppUrl(
+  tyre: Pick<Tyre, "brand" | "model" | "size">
+): string {
+  const message = `Hi SaharaTyre, what is the price of ${tyre.brand} ${tyre.model} (${tyre.size})?`;
+  return `https://wa.me/${INQUIRY_WHATSAPP_DIGITS}?text=${encodeURIComponent(message)}`;
+}

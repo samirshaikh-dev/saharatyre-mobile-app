@@ -16,6 +16,7 @@ import {
   formatINR,
   getTyreSavingsPerUnit,
   hasFixedPrice,
+  openAskPriceWhatsApp,
 } from "@/utils/whatsapp";
 
 interface TyreCardProps {
@@ -149,7 +150,7 @@ function TyreCardComponent({
           {tyre.popularFitment ? (
             <Text
               style={[styles.fitsLine, { color: colors.textSecondary }]}
-              numberOfLines={1}
+              numberOfLines={2}
             >
               <Text style={styles.fitsLabel}>Fits: </Text>
               {tyre.popularFitment}
@@ -157,14 +158,14 @@ function TyreCardComponent({
           ) : (
             <Text
               style={[styles.fitsLine, { color: colors.textSecondary }]}
-              numberOfLines={1}
+              numberOfLines={2}
             >
               {tyre.tubeless ? "Tubeless" : "Tube-Type"}
             </Text>
           )}
         </PressableScale>
 
-        {/* Price + MRP + Save tag + Add / Stepper */}
+        {/* Price + MRP + Save tag + Add / Stepper / Ask on WhatsApp */}
         <View style={styles.bottomRow}>
           <View style={styles.priceCol}>
             {isPriced ? (
@@ -219,24 +220,51 @@ function TyreCardComponent({
                 )}
               </>
             ) : (
-              <View style={styles.askPriceWrap}>
-                <Text
-                  style={[styles.askPriceText, { color: colors.primaryText }]}
-                >
-                  Ask Price
-                </Text>
-                <Text
-                  style={[styles.subPriceNote, { color: colors.textMuted }]}
-                  numberOfLines={1}
-                >
-                  WhatsApp quote
-                </Text>
-              </View>
+              <Text
+                style={[styles.askPriceText, { color: colors.primaryText }]}
+              >
+                Ask Price
+              </Text>
             )}
           </View>
 
           <View>
-            {quantity === 0 ? (
+            {!isPriced ? (
+              <PressableScale
+                onPress={() => void openAskPriceWhatsApp(tyre)}
+                disabled={!isAvailable}
+                accessibilityRole="button"
+                accessibilityLabel={`Ask price for ${tyre.brand} ${tyre.model} ${tyre.size} on WhatsApp`}
+                style={[
+                  styles.askWhatsappBtn,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: !isAvailable
+                      ? colors.outOfStock
+                      : colors.whatsapp,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name="whatsapp"
+                  size={18}
+                  color={!isAvailable ? colors.outOfStock : colors.whatsapp}
+                />
+                <Text
+                  style={[
+                    styles.askWhatsappLabel,
+                    {
+                      color: !isAvailable
+                        ? colors.outOfStock
+                        : colors.whatsapp,
+                    },
+                  ]}
+                  numberOfLines={1}
+                >
+                  Ask on WhatsApp
+                </Text>
+              </PressableScale>
+            ) : quantity === 0 ? (
               <PressableScale
                 onPress={handleAddPress}
                 disabled={!isAvailable}
@@ -394,8 +422,8 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   fitsLine: {
-    fontSize: 12.5,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 18,
     fontWeight: "500",
     marginTop: 1,
   },
@@ -404,7 +432,7 @@ const styles = StyleSheet.create({
   },
   bottomRow: {
     flexDirection: "row",
-    alignItems: "flex-end",
+    alignItems: "center",
     justifyContent: "space-between",
     flexWrap: "wrap",
     gap: 6,
@@ -446,13 +474,25 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     fontWeight: "500",
   },
-  askPriceWrap: {
-    gap: 1,
-  },
   askPriceText: {
-    fontSize: 16,
-    lineHeight: 20,
+    fontSize: 17,
+    lineHeight: 22,
     fontWeight: "800",
+  },
+  askWhatsappBtn: {
+    minHeight: touchTarget.primaryCtaHeight,
+    paddingHorizontal: 12,
+    borderRadius: radius.full,
+    borderWidth: 1.5,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  askWhatsappLabel: {
+    fontSize: 13.5,
+    lineHeight: 18,
+    fontWeight: "700",
   },
   addButton: {
     minHeight: touchTarget.minIcon,

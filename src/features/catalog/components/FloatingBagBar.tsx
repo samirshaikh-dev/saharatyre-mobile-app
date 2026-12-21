@@ -1,6 +1,5 @@
 import { usePathname } from "expo-router";
 import {
-  Platform,
   StyleSheet,
   Text,
   View,
@@ -23,6 +22,7 @@ import { useOptionalScrollTabBar } from "@/store/ScrollTabBarContext";
 import {
   motion,
   radius,
+  screenPadding,
   spacing,
   tabularNums,
   touchTarget,
@@ -33,13 +33,11 @@ import { formatINR, type InquiryTotals } from "@/utils/whatsapp";
 interface FloatingBagBarProps {
   totals: InquiryTotals;
   onPressReview: () => void;
-  /** Set false when docked above the bottom tab bar. */
+  /** Set false when docked directly on top of the bottom tab bar. */
   withSafeAreaBottom?: boolean;
-  /** Reports measured bar height (including vertical gap) for list bottom padding. */
+  /** Reports measured bar height for list bottom padding. */
   onHeightChange?: (height: number) => void;
 }
-
-const FLOAT_GAP = 10;
 
 export function FloatingBagBar({
   totals,
@@ -54,14 +52,11 @@ export function FloatingBagBar({
   const scrollTabBar = useOptionalScrollTabBar();
 
   const dockAnimatedStyle = useAnimatedStyle(() => {
-    const bottomSafe = Math.max(insets.bottom, FLOAT_GAP);
     if (withSafeAreaBottom || !scrollTabBar) {
-      return {
-        transform: [{ translateY: -(bottomSafe + FLOAT_GAP) }],
-      };
+      return { transform: [{ translateY: 0 }] };
     }
-    const visibleOffset = -(scrollTabBar.tabBarHeight.value + FLOAT_GAP);
-    const hiddenOffset = -(bottomSafe + FLOAT_GAP);
+    const visibleOffset = -scrollTabBar.tabBarHeight.value;
+    const hiddenOffset = -insets.bottom;
     return {
       transform: [
         {
@@ -100,36 +95,36 @@ export function FloatingBagBar({
     ? SlideOutDown.duration(motion.duration.exit)
     : FadeOut.duration(motion.duration.tap);
 
-  const handleCardLayout = (event: LayoutChangeEvent) => {
+  const handleBarLayout = (event: LayoutChangeEvent) => {
     const h = Math.ceil(event.nativeEvent.layout.height);
     if (h > 0) {
-      onHeightChange?.(h + FLOAT_GAP);
+      onHeightChange?.(h);
     }
   };
 
   return (
-    <Animated.View
-      pointerEvents="box-none"
-      style={[styles.dockWrap, dockAnimatedStyle]}
-    >
+    <Animated.View style={[styles.dockWrap, dockAnimatedStyle]}>
       <Animated.View
         entering={entering}
         exiting={exiting}
-        onLayout={handleCardLayout}
+        onLayout={handleBarLayout}
+        style={[
+          styles.barOuter,
+          {
+            backgroundColor: colors.surface,
+            borderTopColor: colors.border,
+            paddingBottom: withSafeAreaBottom
+              ? Math.max(insets.bottom, spacing.sm)
+              : spacing.sm,
+          },
+        ]}
       >
         <PressableScale
           onPress={onPressReview}
           haptic="light"
           accessibilityRole="button"
           accessibilityLabel={`View bag, ${tyreCountLabel}${a11yTotal}`}
-          style={[
-            styles.card,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              shadowColor: colors.neumorphicShadow,
-            },
-          ]}
+          style={styles.barRow}
         >
           <View style={styles.leftCol}>
             <Text
@@ -137,7 +132,7 @@ export function FloatingBagBar({
                 typography.caption,
                 tabularNums,
                 styles.countText,
-                { color: colors.textMuted },
+                { color: colors.textSecondary },
               ]}
               numberOfLines={1}
             >
@@ -201,6 +196,17 @@ export function FloatingBagBar({
           </View>
         </PressableScale>
       </Animated.View>
+
+      {/* Solid backing strip behind system nav inset when tab bar hides on scroll */}
+      {!withSafeAreaBottom && insets.bottom > 0 ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.safeBacking,
+            { height: insets.bottom, backgroundColor: colors.surface },
+          ]}
+        />
+      ) : null}
     </Animated.View>
   );
 }
@@ -208,31 +214,21 @@ export function FloatingBagBar({
 const styles = StyleSheet.create({
   dockWrap: {
     position: "absolute",
-    left: 14,
-    right: 14,
+    left: 0,
+    right: 0,
     bottom: 0,
     zIndex: 12,
   },
-  card: {
+  barOuter: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: screenPadding.compact,
+    paddingTop: spacing.sm,
+  },
+  barRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: spacing.sm + 2,
-    borderRadius: 22,
-    borderWidth: 1,
-    paddingLeft: spacing.md,
-    paddingRight: spacing.sm,
-    paddingVertical: spacing.sm,
-    ...Platform.select({
-      ios: {
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.18,
-        shadowRadius: 12,
-      },
-      android: {
-        elevation: 6,
-      },
-    }),
   },
   leftCol: {
     flex: 1,
@@ -275,5 +271,11 @@ const styles = StyleSheet.create({
   ctaLabel: {
     fontWeight: "700",
     fontSize: 15,
+  },
+  safeBacking: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: "100%",
   },
 });

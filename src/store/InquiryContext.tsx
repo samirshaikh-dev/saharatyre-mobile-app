@@ -23,7 +23,11 @@ import type {
   VapiArea,
   VehicleFilter,
 } from "@/types/tyre";
-import { calculateInquiryTotals, type InquiryTotals } from "@/utils/whatsapp";
+import {
+  calculateInquiryTotals,
+  hasFixedPrice,
+  type InquiryTotals,
+} from "@/utils/whatsapp";
 
 const DEFAULT_CUSTOMER_DETAILS: CustomerOrderDetails = {
   area: null,
@@ -127,6 +131,7 @@ export function InquiryProvider({ children }: PropsWithChildren) {
 
   const addTyre = useCallback(
     (tyre: Tyre, options?: { includeFitting?: boolean }) => {
+      if (!hasFixedPrice(tyre)) return;
       setItems((prev) => {
         const existingIndex = prev.findIndex(
           (entry) => entry.tyre.id === tyre.id
@@ -158,6 +163,7 @@ export function InquiryProvider({ children }: PropsWithChildren) {
 
   const setTyreQuantity = useCallback(
     (tyre: Tyre, quantity: number, includeFitting?: boolean) => {
+      if (!hasFixedPrice(tyre) && quantity > 0) return;
       const clamped = Math.max(0, Math.min(quantity, 10));
       setItems((prev) => {
         const existingIndex = prev.findIndex(

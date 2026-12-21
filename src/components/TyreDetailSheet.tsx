@@ -30,7 +30,11 @@ import {
   typography,
 } from "@/theme";
 import type { Tyre, TyrePosition } from "@/types/tyre";
-import { formatINR, hasFixedPrice } from "@/utils/whatsapp";
+import {
+  formatINR,
+  hasFixedPrice,
+  openAskPriceWhatsApp,
+} from "@/utils/whatsapp";
 
 interface TyreDetailSheetProps {
   tyre: Tyre | null;
@@ -358,9 +362,17 @@ function TyreDetailSheetInner({
             ) : null}
           </ScrollView>
 
-          {/* Bottom Quantity Stepper / Add Action */}
+          {/* Bottom Quantity Stepper / Add Action / Ask on WhatsApp */}
           <View style={[styles.footer, { borderTopColor: colors.border }]}>
-            {quantity === 0 ? (
+            {!isPriced ? (
+              <PrimaryButton
+                variant="whatsapp"
+                label="Ask on WhatsApp"
+                icon="whatsapp"
+                onPress={() => void openAskPriceWhatsApp(tyre)}
+                style={styles.fullWidthBtn}
+              />
+            ) : quantity === 0 ? (
               <PrimaryButton
                 label="+ Add to Inquiry"
                 icon="plus"
