@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import { API_ROUTES } from "@/config/apiRoutes";
 import { ApiError, apiFetch, hasApiBaseUrl } from "@/services/api/client";
 import type {
   CatalogMeta,
@@ -192,7 +193,7 @@ export async function fetchTyres(): Promise<FetchTyresResult> {
   if (hasApiBaseUrl()) {
     try {
       const firstPage = await apiFetch<unknown[] | ApiTyresEnvelope>(
-        `/api/tyres?vehicleType=bike,scooty&limit=${CATALOG_PAGE_LIMIT}&page=1`,
+        `${API_ROUTES.tyres.list}?vehicleType=bike,scooty&limit=${CATALOG_PAGE_LIMIT}&page=1`,
         {
           timeoutMs: 6000,
           headers: cached?.etag ? { "If-None-Match": cached.etag } : undefined,
@@ -214,7 +215,7 @@ export async function fetchTyres(): Promise<FetchTyresResult> {
 
       while (hasNext && page <= MAX_CATALOG_PAGES) {
         const nextPage = await apiFetch<unknown[] | ApiTyresEnvelope>(
-          `/api/tyres?vehicleType=bike,scooty&limit=${CATALOG_PAGE_LIMIT}&page=${page}`,
+          `${API_ROUTES.tyres.list}?vehicleType=bike,scooty&limit=${CATALOG_PAGE_LIMIT}&page=${page}`,
           { timeoutMs: 6000 }
         );
         const extracted = extractApiTyreList(nextPage.data);
@@ -269,7 +270,7 @@ export async function fetchTyreById(
 
   try {
     const response = await apiFetch<{ data?: unknown }>(
-      `/api/tyres/${encodeURIComponent(id.trim())}`,
+      API_ROUTES.tyres.byId(id),
       { timeoutMs: 4000, signal }
     );
     const raw =

@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import { API_ROUTES } from "@/config/apiRoutes";
 import { DEFAULT_SHOP_CONFIG } from "@/constants/shop";
 import { apiFetch, hasApiBaseUrl } from "@/services/api/client";
 import type {
@@ -249,10 +250,13 @@ export async function fetchShopConfig(): Promise<FetchShopConfigResult> {
 
   if (hasApiBaseUrl()) {
     try {
-      const response = await apiFetch<{ data?: unknown }>("/api/shop/config", {
-        timeoutMs: 6000,
-        headers: cached?.etag ? { "If-None-Match": cached.etag } : undefined,
-      });
+      const response = await apiFetch<{ data?: unknown }>(
+        API_ROUTES.shop.config,
+        {
+          timeoutMs: 6000,
+          headers: cached?.etag ? { "If-None-Match": cached.etag } : undefined,
+        }
+      );
 
       if (response.status === 304 && cached) {
         const cachedAt = await writeCachedShopConfig(
@@ -299,9 +303,12 @@ export async function fetchShopStatus(): Promise<ShopOpenStatus | null> {
   if (!hasApiBaseUrl()) return null;
 
   try {
-    const response = await apiFetch<{ data?: unknown }>("/api/shop/status", {
-      timeoutMs: 4000,
-    });
+    const response = await apiFetch<{ data?: unknown }>(
+      API_ROUTES.shop.status,
+      {
+        timeoutMs: 4000,
+      }
+    );
     const rawData =
       response.data && typeof response.data === "object" && "data" in response.data
         ? response.data.data

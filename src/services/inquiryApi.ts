@@ -1,3 +1,4 @@
+import { API_ROUTES } from "@/config/apiRoutes";
 import {
   apiFetch,
   createIdempotencyKey,
@@ -34,11 +35,14 @@ export async function validateBagItems(
       })),
     };
 
-    const response = await apiFetch<{ data?: unknown }>("/api/tyres/validate", {
-      method: "POST",
-      timeoutMs: 4000,
-      body: JSON.stringify(payload),
-    });
+    const response = await apiFetch<{ data?: unknown }>(
+      API_ROUTES.tyres.validate,
+      {
+        method: "POST",
+        timeoutMs: 4000,
+        body: JSON.stringify(payload),
+      }
+    );
 
     const raw =
       response.data &&
@@ -145,14 +149,17 @@ export async function createBagInquiry({
       clientMeta: getClientMeta(),
     };
 
-    const response = await apiFetch<{ data?: unknown }>("/api/inquiries", {
-      method: "POST",
-      timeoutMs: 2500,
-      headers: {
-        "Idempotency-Key": idempotencyKey ?? createIdempotencyKey(),
-      },
-      body: JSON.stringify(payload),
-    });
+    const response = await apiFetch<{ data?: unknown }>(
+      API_ROUTES.inquiries.create,
+      {
+        method: "POST",
+        timeoutMs: 2500,
+        headers: {
+          "Idempotency-Key": idempotencyKey ?? createIdempotencyKey(),
+        },
+        body: JSON.stringify(payload),
+      }
+    );
 
     const raw =
       response.data &&
@@ -200,7 +207,7 @@ export function logQuoteInquiry(params: LogQuoteInquiryParams): void {
   if (!hasApiBaseUrl()) return;
   if (params.type === "ask_price" && !params.tyreId) return;
 
-  void apiFetch("/api/inquiries/quote", {
+  void apiFetch(API_ROUTES.inquiries.quote, {
     method: "POST",
     timeoutMs: 1500,
     body: JSON.stringify({
