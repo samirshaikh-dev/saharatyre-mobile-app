@@ -1,2 +1,2 @@
-export { API_ROUTES, DEFAULT_API_URL } from "./apiRoutes";
+export { API_ROUTES } from "./apiRoutes";
 export { env } from "./env";

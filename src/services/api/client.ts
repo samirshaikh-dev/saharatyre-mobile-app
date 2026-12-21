@@ -71,13 +71,15 @@ export function createIdempotencyKey(): string {
 }
 
 export async function apiFetch<T>(
-  path: string,
+  pathOrUrl: string,
   options: ApiRequestOptions = {}
 ): Promise<ApiClientResponse<T>> {
+  const isAbsoluteUrl = /^https?:\/\//i.test(pathOrUrl);
   const baseUrl = getApiBaseUrl();
-  if (!baseUrl) {
+  if (!isAbsoluteUrl && !baseUrl) {
     throw new ApiError(0, "API base URL is not configured", "NO_API_BASE");
   }
+  const url = isAbsoluteUrl ? pathOrUrl : `${baseUrl}${pathOrUrl}`;
 
   const { timeoutMs = 6000, signal: externalSignal, headers, body, ...init } =
     options;
@@ -98,7 +100,7 @@ export async function apiFetch<T>(
     typeof FormData !== "undefined" && body instanceof FormData;
 
   try {
-    const response = await fetch(`${baseUrl}${path}`, {
+    const response = await fetch(url, {
       ...init,
       body,
       headers: {
