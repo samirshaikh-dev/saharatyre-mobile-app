@@ -13,7 +13,8 @@
 - **Expo ~58.1.4**, React Native 0.88.2, React 19.3.0, expo-router ~58.1.1
 - react-native-reanimated 4.7.1 + react-native-worklets 0.13.3, expo-image ~58.0.19, expo-haptics ~58.0.8, @react-native-async-storage/async-storage 2.2.0, react-native-gesture-handler ~3.3.0, react-native-safe-area-context ~5.11.1, react-native-screens ~4.31.0
 - TypeScript ~6.0.3, ESLint ^9 + eslint-config-expo ~58.0.4
-- Installed but **not used** in `src/` (do not assume they are available at runtime): lottie-react-native, expo-symbols, @expo/ui, expo-glass-effect, expo-font, expo-device, expo-constants, expo-linking, expo-navigation-bar, expo-splash-screen, expo-status-bar, expo-system-ui, expo-web-browser, react-native-web, react-dom
+- Installed but **not imported anywhere in `src/`/app.json** (do not assume they are used at runtime): lottie-react-native, expo-symbols, @expo/ui, expo-glass-effect, expo-font, expo-device, expo-constants, expo-web-browser, react-dom. (`react-native-web` is the web platform implementation, not an app import.)
+  - Actually used: `expo-linking`, `expo-navigation-bar`, `expo-splash-screen`, `expo-status-bar`, `expo-system-ui`, `expo-image`, `expo-haptics`, AsyncStorage, Reanimated + Worklets, Gesture Handler, Safe Area Context, Screens.
 - **Package manager: npm** (`package-lock.json` committed; no `bun.lock` / `pnpm-lock.yaml` / `yarn.lock`). Use `npm` / `npx`, not `bunx`.
 
 ### Scripts (`package.json`)
@@ -119,7 +120,7 @@ Docs: https://docs.expo.dev/eas/index.md
 ## Rules
 
 - **Continuous Native Generation (CNG):** there is no `ios/` or `android/` directory, and `.gitignore` ignores them. Never create or edit them by hand — configure native behavior in `app.json` and config plugins. Run `npx expo run:ios|android` or `eas build` to generate when needed.
-- **Expo Go vs dev build:** Expo Go only includes bundled native modules. After adding a library with native code, the app needs a development build (`npx expo run:ios|android` or `eas build --profile development`). Most current deps (reanimated, expo-image, async-storage, gestures) require a dev build / prebuild, not plain Expo Go.
+- **Expo Go vs dev build:** Expo Go only includes bundled native modules. Reanimated 4 requires a development build (new architecture); other added native libs may need `npx expo run:ios|android` or `eas build --profile development` depending on whether they ship in Expo Go.
 - **Prefer recommended Expo modules** over third-party libraries; check available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
 - **Experiments are on:** `typedRoutes` and `reactCompiler` in `app.json`. Keep route types and compiler-friendly patterns in mind (no ad-hoc mutable shared state outside Reanimated).
 - **Reduced motion:** always respect OS Reduce Motion via `useMotionEnabled()`; skip springs/staggers/slides and use short opacity fades or no animation.
