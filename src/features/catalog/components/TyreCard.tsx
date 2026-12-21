@@ -1,20 +1,11 @@
 import { Image } from "expo-image";
 import { memo } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
-import Animated, {
-  FadeIn,
-  FadeInDown,
-  FadeOut,
-  LinearTransition,
-} from "react-native-reanimated";
 
-import { AnimatedCounterText } from "@/components/ui/AnimatedCounterText";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { PressableScale } from "@/components/ui/PressableScale";
-import { useMotionEnabled, useTheme } from "@/hooks";
+import { useTheme } from "@/hooks";
 import {
-  getStaggerDelay,
-  motion,
   radius,
   tabularNums,
   touchTarget,
@@ -30,10 +21,6 @@ import {
 interface TyreCardProps {
   tyre: Tyre;
   quantity: number;
-  /** Optional list index used for capped entrance stagger on first mount / filter change. */
-  index?: number;
-  /** Set true to enable entrance FadeInDown animation (disabled during normal scroll). */
-  animateEntrance?: boolean;
   onPressDetails: (tyre: Tyre) => void;
   onAdd: (tyre: Tyre) => void;
   onDecrement: (tyreId: string) => void;
@@ -42,14 +29,11 @@ interface TyreCardProps {
 function TyreCardComponent({
   tyre,
   quantity,
-  index = 0,
-  animateEntrance = false,
   onPressDetails,
   onAdd,
   onDecrement,
 }: TyreCardProps) {
   const { colors } = useTheme();
-  const motionEnabled = useMotionEnabled();
 
   const isPriced = hasFixedPrice(tyre);
   const savings = getTyreSavingsPerUnit(tyre);
@@ -68,27 +52,8 @@ function TyreCardComponent({
     onDecrement(tyre.id);
   };
 
-  const cardEntering =
-    animateEntrance && index <= motion.stagger.maxIndex
-      ? motionEnabled
-        ? FadeInDown.duration(motion.duration.entrance).delay(
-            getStaggerDelay(index)
-          )
-        : FadeIn.duration(motion.duration.tap)
-      : undefined;
-
-  const cardLayout = motionEnabled
-    ? LinearTransition.duration(motion.duration.entrance)
-    : undefined;
-
-  const actionLayout = motionEnabled
-    ? LinearTransition.duration(motion.duration.tap)
-    : undefined;
-
   return (
-    <Animated.View
-      entering={cardEntering}
-      layout={cardLayout}
+    <View
       style={[
         styles.card,
         {
@@ -270,55 +235,30 @@ function TyreCardComponent({
             )}
           </View>
 
-          <Animated.View layout={actionLayout}>
+          <View>
             {quantity === 0 ? (
-              <Animated.View
-                key="add"
-                entering={
-                  motionEnabled
-                    ? FadeIn.duration(motion.duration.tap)
-                    : undefined
-                }
-                exiting={
-                  motionEnabled
-                    ? FadeOut.duration(motion.duration.tap)
-                    : undefined
-                }
+              <PressableScale
+                onPress={handleAddPress}
+                disabled={!isAvailable}
+                haptic="light"
+                accessibilityRole="button"
+                accessibilityLabel={`Add ${tyre.size} ${tyre.brand} ${tyre.model} to bag`}
+                style={[
+                  styles.addButton,
+                  {
+                    backgroundColor: !isAvailable
+                      ? colors.outOfStock
+                      : colors.primary,
+                  },
+                ]}
               >
-                <PressableScale
-                  onPress={handleAddPress}
-                  disabled={!isAvailable}
-                  haptic="light"
-                  accessibilityRole="button"
-                  accessibilityLabel={`Add ${tyre.size} ${tyre.brand} ${tyre.model} to bag`}
-                  style={[
-                    styles.addButton,
-                    {
-                      backgroundColor: !isAvailable
-                        ? colors.outOfStock
-                        : colors.primary,
-                    },
-                  ]}
-                >
-                  <AppIcon name="plus" size={18} color={colors.onPrimary} />
-                  <Text style={[styles.addLabel, { color: colors.onPrimary }]}>
-                    Add
-                  </Text>
-                </PressableScale>
-              </Animated.View>
+                <AppIcon name="plus" size={18} color={colors.onPrimary} />
+                <Text style={[styles.addLabel, { color: colors.onPrimary }]}>
+                  Add
+                </Text>
+              </PressableScale>
             ) : (
-              <Animated.View
-                key="stepper"
-                entering={
-                  motionEnabled
-                    ? FadeIn.duration(motion.duration.tap)
-                    : undefined
-                }
-                exiting={
-                  motionEnabled
-                    ? FadeOut.duration(motion.duration.tap)
-                    : undefined
-                }
+              <View
                 style={[
                   styles.stepper,
                   {
@@ -338,14 +278,16 @@ function TyreCardComponent({
                 >
                   <AppIcon name="minus" size={18} color={colors.primaryText} />
                 </PressableScale>
-                <AnimatedCounterText
-                  value={quantity}
+                <Text
                   style={[
                     typography.specPill,
+                    tabularNums,
                     styles.stepperCount,
                     { color: colors.text },
                   ]}
-                />
+                >
+                  {quantity}
+                </Text>
                 <PressableScale
                   onPress={handleAddPress}
                   haptic="light"
@@ -356,12 +298,12 @@ function TyreCardComponent({
                 >
                   <AppIcon name="plus" size={18} color={colors.primaryText} />
                 </PressableScale>
-              </Animated.View>
+              </View>
             )}
-          </Animated.View>
+          </View>
         </View>
       </View>
-    </Animated.View>
+    </View>
   );
 }
 

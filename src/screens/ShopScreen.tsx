@@ -10,7 +10,6 @@ import {
   Text,
   View,
 } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import logoSource from "@/assets/images/logo.png";
@@ -23,10 +22,9 @@ import {
   SHOP_CONFIG,
   type ShopOpenStatus,
 } from "@/constants/shop";
-import { useMotionEnabled, useTheme } from "@/hooks";
+import { useTheme } from "@/hooks";
 import { useOptionalScrollTabBar } from "@/store/ScrollTabBarContext";
 import {
-  motion,
   radius,
   screenPadding,
   spacing,
@@ -106,7 +104,6 @@ function TyreSidewallIllustration() {
 
 export function ShopScreen() {
   const { colors } = useTheme();
-  const motionEnabled = useMotionEnabled();
   const insets = useSafeAreaInsets();
   const scrollTabBar = useOptionalScrollTabBar();
   const [actionError, setActionError] = useState<string | null>(null);
@@ -194,10 +191,6 @@ export function ShopScreen() {
       setActionError("Could not open the share sheet right now.");
     }
   };
-
-  const cardEntering = motionEnabled
-    ? FadeIn.duration(motion.duration.entrance)
-    : undefined;
 
   return (
     <Screen edges={["top"]}>
@@ -329,8 +322,7 @@ export function ShopScreen() {
         ) : null}
 
         {/* Shop Info Card: Live Open Status, Split Hours, Address, Phone */}
-        <Animated.View
-          entering={cardEntering}
+        <View
           style={[
             styles.infoCard,
             {
@@ -506,11 +498,10 @@ export function ShopScreen() {
               </Text>
             </View>
           </View>
-        </Animated.View>
+        </View>
 
         {/* "Can't find your size?" Photo Helper Card */}
-        <Animated.View
-          entering={cardEntering}
+        <View
           style={[
             styles.infoCard,
             {
@@ -540,7 +531,7 @@ export function ShopScreen() {
             icon="camera-outline"
             onPress={handleSendSizePhoto}
           />
-        </Animated.View>
+        </View>
 
         {/* Secondary Utility Buttons: Rate on Google & Share Shop */}
         <View style={styles.utilityRow}>

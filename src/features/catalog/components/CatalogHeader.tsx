@@ -1,14 +1,10 @@
 import { Image } from "expo-image";
-import { useFocusEffect } from "expo-router";
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, {
-  cancelAnimation,
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
-  withRepeat,
-  withSequence,
   withTiming,
 } from "react-native-reanimated";
 
@@ -47,7 +43,6 @@ export function CatalogHeader({
   const { colors } = useTheme();
   const motionEnabled = useMotionEnabled();
   const focusProgress = useSharedValue(0);
-  const micPulse = useSharedValue(1);
 
   const vehicleOptions = useMemo<readonly SegmentedToggleOption<VehicleFilter>[]>(
     () => [
@@ -57,41 +52,12 @@ export function CatalogHeader({
     [counts.bike, counts.scooty]
   );
 
-  useFocusEffect(
-    useCallback(() => {
-      if (isVoiceActive && motionEnabled) {
-        micPulse.set(
-          withRepeat(
-            withSequence(
-              withTiming(1.1, { duration: motion.duration.pulse }),
-              withTiming(1, { duration: motion.duration.pulse })
-            ),
-            -1,
-            false
-          )
-        );
-      } else {
-        cancelAnimation(micPulse);
-        micPulse.set(1);
-      }
-
-      return () => {
-        cancelAnimation(micPulse);
-        micPulse.set(1);
-      };
-    }, [isVoiceActive, motionEnabled, micPulse])
-  );
-
   const searchBarAnimStyle = useAnimatedStyle(() => ({
     borderColor: interpolateColor(
       focusProgress.value,
       [0, 1],
       [colors.border, colors.primary]
     ),
-  }));
-
-  const micPulseStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: micPulse.value }],
   }));
 
   const handleFocus = () => {
@@ -202,30 +168,28 @@ export function CatalogHeader({
             <AppIcon name="close-circle" size={18} color={colors.textMuted} />
           </PressableScale>
         ) : null}
-        <Animated.View style={micPulseStyle}>
-          <PressableScale
-            onPress={onPressVoiceSearch}
-            hitSlop={6}
-            accessibilityRole="button"
-            accessibilityLabel="Voice search tyre size or brand"
-            style={[
-              styles.micButton,
-              {
-                backgroundColor: isVoiceActive
-                  ? colors.accentSoft
-                  : colors.backgroundSubtle,
-                borderColor: isVoiceActive ? colors.primary : colors.border,
-                shadowColor: colors.neumorphicShadow,
-              },
-            ]}
-          >
-            <AppIcon
-              name="microphone-outline"
-              size={20}
-              color={colors.primaryText}
-            />
-          </PressableScale>
-        </Animated.View>
+        <PressableScale
+          onPress={onPressVoiceSearch}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel="Voice search tyre size or brand"
+          style={[
+            styles.micButton,
+            {
+              backgroundColor: isVoiceActive
+                ? colors.accentSoft
+                : colors.backgroundSubtle,
+              borderColor: isVoiceActive ? colors.primary : colors.border,
+              shadowColor: colors.neumorphicShadow,
+            },
+          ]}
+        >
+          <AppIcon
+            name="microphone-outline"
+            size={20}
+            color={colors.primaryText}
+          />
+        </PressableScale>
       </Animated.View>
 
       {/* Sticky Segmented Vehicle Toggle */}

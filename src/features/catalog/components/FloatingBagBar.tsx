@@ -1,5 +1,4 @@
 import { usePathname } from "expo-router";
-import { useEffect, useRef } from "react";
 import {
   Platform,
   StyleSheet,
@@ -14,14 +13,9 @@ import Animated, {
   SlideInDown,
   SlideOutDown,
   useAnimatedStyle,
-  useSharedValue,
-  withSequence,
-  withSpring,
-  withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AnimatedCounterText } from "@/components/ui/AnimatedCounterText";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { PressableScale } from "@/components/ui/PressableScale";
 import { useMotionEnabled, useTheme } from "@/hooks";
@@ -59,30 +53,6 @@ export function FloatingBagBar({
   const pathname = usePathname();
   const scrollTabBar = useOptionalScrollTabBar();
 
-  const prevCountRef = useRef(totals.totalTyres);
-  const pulseScale = useSharedValue(1);
-
-  useEffect(() => {
-    const prev = prevCountRef.current;
-    prevCountRef.current = totals.totalTyres;
-
-    if (
-      totals.totalTyres > 0 &&
-      prev > 0 &&
-      totals.totalTyres !== prev &&
-      motionEnabled
-    ) {
-      pulseScale.set(
-        withSequence(
-          withTiming(1.025, { duration: motion.duration.tap * 0.6 }),
-          withSpring(1, motion.spring.press)
-        )
-      );
-    } else if (!motionEnabled) {
-      pulseScale.set(1);
-    }
-  }, [totals.totalTyres, motionEnabled, pulseScale]);
-
   const dockAnimatedStyle = useAnimatedStyle(() => {
     const bottomSafe = Math.max(insets.bottom, FLOAT_GAP);
     if (withSafeAreaBottom || !scrollTabBar) {
@@ -105,10 +75,6 @@ export function FloatingBagBar({
     };
   }, [withSafeAreaBottom, insets.bottom, scrollTabBar]);
 
-  const pulseAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: pulseScale.value }],
-  }));
-
   const isOnBagRoute = pathname === "/bag" || pathname.endsWith("/bag");
   if (totals.totalTyres === 0 || isOnBagRoute) return null;
 
@@ -127,9 +93,7 @@ export function FloatingBagBar({
       : ", quote on WhatsApp";
 
   const entering = motionEnabled
-    ? SlideInDown.springify()
-        .damping(motion.spring.sheet.damping)
-        .stiffness(motion.spring.sheet.stiffness)
+    ? SlideInDown.duration(motion.duration.entrance)
     : FadeIn.duration(motion.duration.tap);
 
   const exiting = motionEnabled
@@ -148,91 +112,94 @@ export function FloatingBagBar({
       pointerEvents="box-none"
       style={[styles.dockWrap, dockAnimatedStyle]}
     >
-      <Animated.View entering={entering} exiting={exiting}>
-        <Animated.View style={pulseAnimatedStyle} onLayout={handleCardLayout}>
-          <PressableScale
-            onPress={onPressReview}
-            haptic="light"
-            accessibilityRole="button"
-            accessibilityLabel={`View bag, ${tyreCountLabel}${a11yTotal}`}
+      <Animated.View
+        entering={entering}
+        exiting={exiting}
+        onLayout={handleCardLayout}
+      >
+        <PressableScale
+          onPress={onPressReview}
+          haptic="light"
+          accessibilityRole="button"
+          accessibilityLabel={`View bag, ${tyreCountLabel}${a11yTotal}`}
+          style={[
+            styles.card,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              shadowColor: colors.neumorphicShadow,
+            },
+          ]}
+        >
+          <View style={styles.leftCol}>
+            <Text
+              style={[
+                typography.caption,
+                tabularNums,
+                styles.countText,
+                { color: colors.textMuted },
+              ]}
+              numberOfLines={1}
+            >
+              {tyreCountLabel}
+            </Text>
+
+            <View style={styles.priceRow}>
+              <Text
+                style={[
+                  typography.priceHero,
+                  tabularNums,
+                  styles.totalText,
+                  { color: colors.text },
+                ]}
+                numberOfLines={1}
+              >
+                {totalLabel}
+              </Text>
+
+              {totals.totalSavings > 0 ? (
+                <View
+                  style={[
+                    styles.savingsPill,
+                    { backgroundColor: colors.savingsBg },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.savingsText,
+                      tabularNums,
+                      { color: colors.onSavings },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    Save {formatINR(totals.totalSavings)}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          </View>
+
+          <View
             style={[
-              styles.card,
+              styles.cta,
               {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                shadowColor: colors.neumorphicShadow,
+                backgroundColor: colors.primary,
               },
             ]}
           >
-            <View style={styles.leftCol}>
-              <Text
-                style={[
-                  typography.caption,
-                  tabularNums,
-                  styles.countText,
-                  { color: colors.textMuted },
-                ]}
-                numberOfLines={1}
-              >
-                {tyreCountLabel}
-              </Text>
-
-              <View style={styles.priceRow}>
-                <AnimatedCounterText
-                  value={totalLabel}
-                  style={[
-                    typography.priceHero,
-                    tabularNums,
-                    styles.totalText,
-                    { color: colors.text },
-                  ]}
-                  numberOfLines={1}
-                />
-
-                {totals.totalSavings > 0 ? (
-                  <View
-                    style={[
-                      styles.savingsPill,
-                      { backgroundColor: colors.savingsBg },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.savingsText,
-                        tabularNums,
-                        { color: colors.onSavings },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      Save {formatINR(totals.totalSavings)}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-            </View>
-
-            <View
+            <Text
               style={[
-                styles.cta,
-                {
-                  backgroundColor: colors.primary,
-                },
+                typography.bodyMedium,
+                styles.ctaLabel,
+                { color: colors.onPrimary },
               ]}
+              numberOfLines={1}
             >
-              <Text
-                style={[
-                  typography.bodyMedium,
-                  styles.ctaLabel,
-                  { color: colors.onPrimary },
-                ]}
-                numberOfLines={1}
-              >
-                View bag
-              </Text>
-              <AppIcon name="arrow-right" size={18} color={colors.onPrimary} />
-            </View>
-          </PressableScale>
-        </Animated.View>
+              View bag
+            </Text>
+            <AppIcon name="arrow-right" size={18} color={colors.onPrimary} />
+          </View>
+        </PressableScale>
       </Animated.View>
     </Animated.View>
   );

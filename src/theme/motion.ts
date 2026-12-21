@@ -7,30 +7,29 @@ import { Platform } from "react-native";
  */
 export const motion = {
   duration: {
-    tap: 150,
-    entrance: 300,
-    exit: 200,
-    handoff: 400,
-    shimmer: 900,
-    pulse: 750,
+    tap: 120,
+    entrance: 220,
+    exit: 180,
+    handoff: 150,
+    shimmer: 950,
   },
   spring: {
     press: {
-      damping: 15,
-      stiffness: 300,
+      damping: 22,
+      stiffness: 340,
     },
     sheet: {
-      damping: 18,
-      stiffness: 220,
+      damping: 26,
+      stiffness: 260,
     },
   },
   scale: {
-    press: 0.96,
-    selectedTile: 0.985,
+    press: 0.98,
+    selectedTile: 1,
   },
   stagger: {
-    step: 40,
-    maxIndex: 8,
+    step: 0,
+    maxIndex: 0,
   },
 } as const;
 

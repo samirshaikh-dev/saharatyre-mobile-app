@@ -12,7 +12,6 @@ import {
 import Animated, { FadeIn, SlideInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AnimatedCounterText } from "@/components/ui/AnimatedCounterText";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { PressableScale } from "@/components/ui/PressableScale";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
@@ -122,9 +121,7 @@ function TyreDetailSheetInner({
         <Animated.View
           entering={
             motionEnabled
-              ? SlideInDown.springify()
-                  .damping(motion.spring.sheet.damping)
-                  .stiffness(motion.spring.sheet.stiffness)
+              ? SlideInDown.duration(motion.duration.entrance)
               : FadeIn.duration(motion.duration.tap)
           }
           style={[
@@ -391,14 +388,15 @@ function TyreDetailSheetInner({
                   >
                     <AppIcon name="minus" size={22} color={colors.primary} />
                   </PressableScale>
-                  <AnimatedCounterText
-                    value={quantity}
+                  <Text
                     style={[
                       typography.specPill,
                       styles.stepperQty,
                       { color: colors.text },
                     ]}
-                  />
+                  >
+                    {quantity}
+                  </Text>
                   <PressableScale
                     onPress={handleIncrement}
                     accessibilityRole="button"

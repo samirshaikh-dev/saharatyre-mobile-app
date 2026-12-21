@@ -12,7 +12,6 @@ import {
 } from "react-native";
 import Animated, {
   FadeIn,
-  interpolate,
   interpolateColor,
   SlideInDown,
   useAnimatedStyle,
@@ -138,15 +137,6 @@ function PaymentTile({ label, icon, selected, onPress }: PaymentTileProps) {
       [0, 1],
       [colors.border, colors.primary]
     ),
-    transform: [
-      {
-        scale: interpolate(
-          progress.value,
-          [0, 1],
-          [1, motion.scale.selectedTile]
-        ),
-      },
-    ],
   }));
 
   return (
@@ -287,9 +277,7 @@ function OrderDetailsSheetInner({
           <Animated.View
             entering={
               motionEnabled
-                ? SlideInDown.springify()
-                    .damping(motion.spring.sheet.damping)
-                    .stiffness(motion.spring.sheet.stiffness)
+                ? SlideInDown.duration(motion.duration.entrance)
                 : FadeIn.duration(motion.duration.tap)
             }
             style={[

@@ -1,14 +1,11 @@
 import { Image } from "expo-image";
 import { memo } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeOut, LinearTransition } from "react-native-reanimated";
 
-import { AnimatedCounterText } from "@/components/ui/AnimatedCounterText";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { PressableScale } from "@/components/ui/PressableScale";
-import { useMotionEnabled, useTheme } from "@/hooks";
+import { useTheme } from "@/hooks";
 import {
-  motion,
   radius,
   spacing,
   tabularNums,
@@ -30,7 +27,6 @@ function InquiryItemRowComponent({
   onDecrement,
 }: InquiryItemRowProps) {
   const { colors } = useTheme();
-  const motionEnabled = useMotionEnabled();
   const { tyre, quantity } = item;
   const isPriced = hasFixedPrice(tyre);
   const unitPrice = isPriced ? (tyre.price as number) : 0;
@@ -38,15 +34,7 @@ function InquiryItemRowComponent({
   const isLastUnit = quantity === 1;
 
   return (
-    <Animated.View
-      layout={
-        motionEnabled
-          ? LinearTransition.duration(motion.duration.entrance)
-          : undefined
-      }
-      exiting={
-        motionEnabled ? FadeOut.duration(motion.duration.exit) : undefined
-      }
+    <View
       style={[
         styles.card,
         {
@@ -143,15 +131,16 @@ function InquiryItemRowComponent({
                 color={isLastUnit ? colors.danger : colors.primaryText}
               />
             </PressableScale>
-            <AnimatedCounterText
-              value={quantity}
+            <Text
               style={[
                 typography.specPill,
                 tabularNums,
                 styles.qtyText,
                 { color: colors.text },
               ]}
-            />
+            >
+              {quantity}
+            </Text>
             <PressableScale
               onPress={() => onIncrement(tyre)}
               haptic="light"
@@ -209,7 +198,7 @@ function InquiryItemRowComponent({
           )}
         </View>
       </View>
-    </Animated.View>
+    </View>
   );
 }
 

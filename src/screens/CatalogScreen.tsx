@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   Platform,
   RefreshControl,
@@ -7,13 +7,7 @@ import {
   Text,
   View,
 } from "react-native";
-import Animated, {
-  FadeIn,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-  ZoomIn,
-} from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { TyreDetailSheet } from "@/components/TyreDetailSheet";
@@ -25,18 +19,16 @@ import { CatalogHeader } from "@/features/catalog/components/CatalogHeader";
 import { FloatingBagBar } from "@/features/catalog/components/FloatingBagBar";
 import { TyreCard } from "@/features/catalog/components/TyreCard";
 import { TyreCardSkeletonList } from "@/features/catalog/components/TyreCardSkeleton";
-import { useMotionEnabled, useTheme, useTyres } from "@/hooks";
+import { useTheme, useTyres } from "@/hooks";
 import { useInquiry } from "@/store";
 import {
   useOptionalScrollTabBar,
   useTabBarScrollHandler,
 } from "@/store/ScrollTabBarContext";
-import { motion, radius, screenPadding, spacing, typography } from "@/theme";
+import { radius, screenPadding, spacing, typography } from "@/theme";
 import type { Tyre, TyreDataSource, VehicleFilter } from "@/types/tyre";
 
 const STALE_THRESHOLD_MS = 30 * 60 * 1000; // 30 minutes
-const ENTRANCE_WINDOW_MS =
-  motion.duration.entrance + motion.stagger.maxIndex * motion.stagger.step + 60;
 
 function getFreshnessLabel(
   dataSource: TyreDataSource,
@@ -74,7 +66,6 @@ function getFreshnessLabel(
 
 export function CatalogScreen() {
   const { colors } = useTheme();
-  const motionEnabled = useMotionEnabled();
   const insets = useSafeAreaInsets();
   const scrollTabBar = useOptionalScrollTabBar();
   const {
@@ -95,38 +86,12 @@ export function CatalogScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTyre, setSelectedTyre] = useState<Tyre | null>(null);
   const [showVoiceNotice, setShowVoiceNotice] = useState(false);
-  const [animateEntrance, setAnimateEntrance] = useState(true);
   const [bagBarHeight, setBagBarHeight] = useState(0);
-
-  const listOpacity = useSharedValue(1);
-  const prevFilterRef = useRef<VehicleFilter | null>(null);
 
   // Auto-select the customer's last picked vehicle on open (Last Vehicle Memory)
   const rawFilter = selectedFilter ?? lastPickFilter;
   const activeFilter: VehicleFilter =
     rawFilter === "bike" || rawFilter === "scooty" ? rawFilter : "bike";
-
-  // Allow capped entrance stagger only on first mount and filter changes, never on scroll.
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setAnimateEntrance(false);
-    }, ENTRANCE_WINDOW_MS);
-    return () => clearTimeout(timer);
-  }, [activeFilter]);
-
-  useEffect(() => {
-    if (prevFilterRef.current === null) {
-      prevFilterRef.current = activeFilter;
-      return;
-    }
-    if (prevFilterRef.current === activeFilter) return;
-    prevFilterRef.current = activeFilter;
-
-    if (motionEnabled) {
-      listOpacity.set(0.45);
-      listOpacity.set(withTiming(1, { duration: motion.duration.tap }));
-    }
-  }, [activeFilter, motionEnabled, listOpacity]);
 
   const searchFilteredTyres = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -164,7 +129,6 @@ export function CatalogScreen() {
 
   const handleSelectFilter = useCallback(
     (filter: VehicleFilter) => {
-      setAnimateEntrance(true);
       setSelectedFilter(filter);
       rememberVehicleFilter(filter);
     },
@@ -172,10 +136,6 @@ export function CatalogScreen() {
   );
 
   const scrollHandler = useTabBarScrollHandler();
-
-  const listAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: listOpacity.value,
-  }));
 
   const handleVoiceSearch = useCallback(() => {
     setShowVoiceNotice((prev) => !prev);
@@ -188,21 +148,19 @@ export function CatalogScreen() {
   const renderSeparator = useCallback(() => <View style={styles.separator} />, []);
 
   const renderTyreItem = useCallback(
-    ({ item, index }: { item: Tyre; index: number }) => {
+    ({ item }: { item: Tyre }) => {
       const bagEntry = getItem(item.id);
       return (
         <TyreCard
           tyre={item}
           quantity={bagEntry?.quantity ?? 0}
-          index={index}
-          animateEntrance={animateEntrance}
           onPressDetails={setSelectedTyre}
           onAdd={addTyre}
           onDecrement={decrementTyre}
         />
       );
     },
-    [getItem, addTyre, decrementTyre, animateEntrance]
+    [getItem, addTyre, decrementTyre]
   );
 
   const selectedItem = selectedTyre ? getItem(selectedTyre.id) : undefined;
@@ -229,7 +187,7 @@ export function CatalogScreen() {
         onSelectFilter={handleSelectFilter}
       />
 
-      <Animated.View style={[styles.listWrap, listAnimatedStyle]}>
+      <View style={styles.listWrap}>
         <Animated.FlatList
           data={filteredTyres}
           keyExtractor={(item) => item.id}
@@ -257,8 +215,7 @@ export function CatalogScreen() {
           ListHeaderComponent={
             showVoiceNotice ? (
               <View style={styles.listHeader}>
-                <Animated.View
-                  entering={FadeIn.duration(motion.duration.tap)}
+                <View
                   style={[
                     styles.voiceNotice,
                     {
@@ -290,7 +247,7 @@ export function CatalogScreen() {
                   >
                     <AppIcon name="close" size={18} color={colors.textMuted} />
                   </PressableScale>
-                </Animated.View>
+                </View>
               </View>
             ) : undefined
           }
@@ -298,14 +255,7 @@ export function CatalogScreen() {
             loading ? (
               <TyreCardSkeletonList count={5} />
             ) : (
-              <Animated.View
-                entering={
-                  motionEnabled
-                    ? ZoomIn.duration(motion.duration.entrance)
-                    : FadeIn.duration(motion.duration.tap)
-                }
-                style={styles.emptyWrap}
-              >
+              <View style={styles.emptyWrap}>
                 <AppIcon name="tire" size={42} color={colors.textMuted} />
                 <Text style={[typography.bodyMedium, { color: colors.text }]}>
                   {searchQuery.trim()
@@ -334,12 +284,12 @@ export function CatalogScreen() {
                     </Text>
                   </PressableScale>
                 ) : null}
-              </Animated.View>
+              </View>
             )
           }
           renderItem={renderTyreItem}
         />
-      </Animated.View>
+      </View>
 
       <FloatingBagBar
         totals={totals}

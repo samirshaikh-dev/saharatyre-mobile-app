@@ -1,5 +1,5 @@
 import type { Tabs } from "expo-router";
-import { useEffect, useRef, type ComponentProps } from "react";
+import { useEffect, type ComponentProps } from "react";
 import {
   StyleSheet,
   Text,
@@ -8,13 +8,9 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
-  FadeIn,
-  FadeOut,
   interpolate,
   useAnimatedStyle,
   useSharedValue,
-  withSequence,
-  withSpring,
   withTiming,
 } from "react-native-reanimated";
 
@@ -69,8 +65,6 @@ export function SaharaTabBar({
   const bagCount = totals.totalTyres;
   const badgeText = bagCount > 99 ? "99+" : String(bagCount);
 
-  const prevBagCountRef = useRef(bagCount);
-  const badgeScale = useSharedValue(1);
   const rowWidth = useSharedValue(0);
   const activeIndex = useSharedValue(state.index);
   const routeCount = Math.max(state.routes.length, 1);
@@ -83,22 +77,6 @@ export function SaharaTabBar({
         : state.index
     );
   }, [state.index, motionEnabled, activeIndex, showTabBar]);
-
-  useEffect(() => {
-    const prev = prevBagCountRef.current;
-    prevBagCountRef.current = bagCount;
-
-    if (bagCount > 0 && bagCount !== prev && motionEnabled) {
-      badgeScale.set(
-        withSequence(
-          withTiming(1.24, { duration: motion.duration.tap * 0.65 }),
-          withSpring(1, motion.spring.press)
-        )
-      );
-    } else if (!motionEnabled) {
-      badgeScale.set(1);
-    }
-  }, [bagCount, motionEnabled, badgeScale]);
 
   const handleBarLayout = (event: LayoutChangeEvent) => {
     const h = event.nativeEvent.layout.height;
@@ -136,10 +114,6 @@ export function SaharaTabBar({
       transform: [{ translateX: offset }],
     };
   });
-
-  const badgeAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: badgeScale.value }],
-  }));
 
   return (
     <Animated.View
@@ -221,12 +195,9 @@ export function SaharaTabBar({
                     color={isFocused ? activeIconColor : inactiveColor}
                   />
                   {route.name === "bag" && bagCount > 0 ? (
-                    <Animated.View
-                      entering={FadeIn.duration(motion.duration.tap)}
-                      exiting={FadeOut.duration(motion.duration.tap)}
+                    <View
                       style={[
                         styles.badge,
-                        badgeAnimatedStyle,
                         {
                           backgroundColor: colors.primary,
                           borderColor: colors.surface,
@@ -242,7 +213,7 @@ export function SaharaTabBar({
                       >
                         {badgeText}
                       </Text>
-                    </Animated.View>
+                    </View>
                   ) : null}
                 </View>
 
