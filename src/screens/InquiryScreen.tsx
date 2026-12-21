@@ -1,6 +1,7 @@
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  Alert,
   Platform,
   ScrollView,
   StyleSheet,
@@ -9,7 +10,12 @@ import {
   View,
   type LayoutChangeEvent,
 } from "react-native";
-import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import Animated, {
+  FadeIn,
+  FadeOut,
+  LinearTransition,
+  useAnimatedStyle,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppIcon } from "@/components/ui/AppIcon";
@@ -18,17 +24,19 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { StatusPill } from "@/components/ui/StatusPill";
 import {
+  BAG_PAYMENT_NOTE,
   FREE_FITTING_TYRE_THRESHOLD,
   INQUIRY_DISPLAY_PHONE,
 } from "@/constants/shop";
 import { InquiryItemRow } from "@/features/inquiry/components/InquiryItemRow";
 import { OrderDetailsSheet } from "@/features/inquiry/components/OrderDetailsSheet";
 import { PerkProgressBar } from "@/features/inquiry/components/PerkProgressBar";
-import { useTheme } from "@/hooks";
+import { useMotionEnabled, useTheme } from "@/hooks";
 import { useInquiry } from "@/store";
 import { useOptionalScrollTabBar } from "@/store/ScrollTabBarContext";
 import {
   haptics,
+  motion,
   radius,
   screenPadding,
   spacing,
@@ -40,21 +48,13 @@ import type { CustomerOrderDetails } from "@/types/tyre";
 import { safeGoBack } from "@/utils/navigation";
 import { formatINR, openWhatsAppInquiry } from "@/utils/whatsapp";
 
-const MIN_ADDRESS_LENGTH = 10;
-
 interface InquiryScreenProps {
   isTabScreen?: boolean;
 }
 
-function hasCompleteDetails(details: CustomerOrderDetails): boolean {
-  return (
-    details.address.trim().length >= MIN_ADDRESS_LENGTH &&
-    details.paymentMethod !== null
-  );
-}
-
 export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
   const { colors } = useTheme();
+  const motionEnabled = useMotionEnabled();
   const insets = useSafeAreaInsets();
   const scrollTabBar = useOptionalScrollTabBar();
   const {
@@ -66,12 +66,22 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
     decrementTyre,
     setFreeFittingEnabled,
     updateCustomerDetails,
+    clearBag,
   } = useInquiry();
 
   const [detailsSheetOpen, setDetailsSheetOpen] = useState(false);
-  const [dockHeight, setDockHeight] = useState(88);
+  const [dockHeight, setDockHeight] = useState(104);
   const [handoffSuccess, setHandoffSuccess] = useState(false);
   const [handoffError, setHandoffError] = useState<string | null>(null);
+  const handoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (handoffTimerRef.current) {
+        clearTimeout(handoffTimerRef.current);
+      }
+    };
+  }, []);
 
   const dockAnimatedStyle = useAnimatedStyle(() => {
     if (!isTabScreen || !scrollTabBar) {
@@ -97,43 +107,54 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
     }
   };
 
-  const triggerWhatsAppHandoff = (details: CustomerOrderDetails) => {
+  const handleConfirmClearBag = () => {
+    if (items.length === 0) return;
+
+    if (Platform.OS === "web") {
+      if (
+        typeof window !== "undefined" &&
+        window.confirm("Remove all tyres from your bag?")
+      ) {
+        clearBag();
+      }
+      return;
+    }
+
+    Alert.alert("Clear bag?", "Remove all tyres from your bag?", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Clear bag", style: "destructive", onPress: clearBag },
+    ]);
+  };
+
+  const handleConfirmOrderDetails = (nextDetails: CustomerOrderDetails) => {
+    updateCustomerDetails(nextDetails);
+    setDetailsSheetOpen(false);
     if (items.length === 0 || handoffSuccess) return;
 
     setHandoffError(null);
     haptics.success();
     setHandoffSuccess(true);
 
-    void openWhatsAppInquiry({
-      items,
-      area: details.area,
-      address: details.address,
-      name: details.name,
-      paymentMethod: details.paymentMethod,
-      freeFittingAtShop: totals.qualifiesForFreeFitting && freeFittingEnabled,
-    }).then((opened) => {
-      setHandoffSuccess(false);
-      if (!opened) {
-        setHandoffError(
-          `Could not open WhatsApp automatically. Message or call SaharaTyre Vapi at ${INQUIRY_DISPLAY_PHONE}.`
-        );
-      }
-    });
-  };
-
-  const handlePrimaryWhatsAppPress = () => {
-    if (items.length === 0 || handoffSuccess) return;
-    if (!hasCompleteDetails(customerDetails)) {
-      setDetailsSheetOpen(true);
-      return;
-    }
-    triggerWhatsAppHandoff(customerDetails);
-  };
-
-  const handleConfirmOrderDetails = (nextDetails: CustomerOrderDetails) => {
-    updateCustomerDetails(nextDetails);
-    setDetailsSheetOpen(false);
-    triggerWhatsAppHandoff(nextDetails);
+    const delayMs = motionEnabled ? motion.duration.handoff : 0;
+    handoffTimerRef.current = setTimeout(() => {
+      handoffTimerRef.current = null;
+      void openWhatsAppInquiry({
+        items,
+        area: nextDetails.area,
+        address: nextDetails.address,
+        name: nextDetails.name,
+        paymentMethod: nextDetails.paymentMethod,
+        freeFittingAtShop:
+          totals.qualifiesForFreeFitting && freeFittingEnabled,
+      }).then((opened) => {
+        setHandoffSuccess(false);
+        if (!opened) {
+          setHandoffError(
+            `Could not open WhatsApp automatically. Message or call SaharaTyre Vapi at ${INQUIRY_DISPLAY_PHONE}.`
+          );
+        }
+      });
+    }, delayMs);
   };
 
   const isFreeFittingActive =
@@ -143,32 +164,29 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
     FREE_FITTING_TYRE_THRESHOLD - totals.totalTyres
   );
 
+  const tyreCountLabel = `${totals.totalTyres} ${
+    totals.totalTyres === 1 ? "tyre" : "tyres"
+  }`;
+
   const ctaLabel =
     totals.estimatedTotal > 0
       ? `Send on WhatsApp · ${formatINR(totals.estimatedTotal)}`
       : "Send on WhatsApp";
 
-  const detailsComplete = hasCompleteDetails(customerDetails);
-  const paymentSummaryLabel =
-    customerDetails.paymentMethod === "upi"
-      ? "Pay by UPI"
-      : customerDetails.paymentMethod === "cash"
-        ? "Pay by Cash"
-        : null;
-  const addressPreview = [
-    customerDetails.address.trim(),
-    customerDetails.area && customerDetails.area !== "Other"
-      ? customerDetails.area
-      : "",
-  ]
-    .filter(Boolean)
-    .join(", ");
+  const sheetSummaryLabel =
+    totals.estimatedTotal > 0
+      ? `${tyreCountLabel} · ${formatINR(totals.estimatedTotal)}${totals.hasQuoteOnlyItems ? " + quote" : ""}`
+      : `${tyreCountLabel} · Quote on WhatsApp`;
 
   const tabBarClearance =
     isTabScreen && scrollTabBar && scrollTabBar.tabBarHeightPx > 0
       ? scrollTabBar.tabBarHeightPx
       : insets.bottom;
   const scrollBottomPadding = dockHeight + tabBarClearance + spacing.lg;
+
+  const sectionLayout = motionEnabled
+    ? LinearTransition.duration(motion.duration.entrance)
+    : undefined;
 
   return (
     <Screen edges={["top"]}>
@@ -209,15 +227,33 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
             style={[
               typography.caption,
               tabularNums,
-              { color: colors.textMuted },
+              { color: colors.textSecondary },
             ]}
           >
-            {totals.totalTyres}{" "}
-            {totals.totalTyres === 1 ? "tyre" : "tyres"} selected
+            {tyreCountLabel} selected
           </Text>
         </View>
 
-        {!isTabScreen ? <View style={styles.headerSpacer} /> : null}
+        {items.length > 0 ? (
+          <PressableScale
+            onPress={handleConfirmClearBag}
+            accessibilityRole="button"
+            accessibilityLabel="Clear bag"
+            style={styles.clearBagBtn}
+          >
+            <Text
+              style={[
+                typography.caption,
+                styles.clearBagLabel,
+                { color: colors.danger },
+              ]}
+            >
+              Clear bag
+            </Text>
+          </PressableScale>
+        ) : !isTabScreen ? (
+          <View style={styles.headerSpacer} />
+        ) : null}
       </View>
 
       {items.length === 0 ? (
@@ -235,7 +271,7 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
             style={[
               typography.body,
               styles.emptySubtext,
-              { color: colors.textMuted },
+              { color: colors.textSecondary },
             ]}
           >
             Tap + Add on any Bike or Scooty tyre to build your Vapi order.
@@ -255,8 +291,8 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
               { paddingBottom: scrollBottomPadding },
             ]}
           >
-            {/* Selected Tyres List */}
-            <View style={styles.section}>
+            {/* Selected Tyres List + Add More Tyres */}
+            <Animated.View layout={sectionLayout} style={styles.section}>
               {items.map((item) => (
                 <InquiryItemRow
                   key={item.tyre.id}
@@ -265,10 +301,42 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
                   onDecrement={decrementTyre}
                 />
               ))}
-            </View>
 
-            {/* Single Order-Level Free Fitting Switch Row */}
-            <View
+              <PressableScale
+                onPress={handleGoBack}
+                accessibilityRole="button"
+                accessibilityLabel="Add more tyres"
+                style={[
+                  styles.addMoreRow,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <View style={styles.addMoreLeft}>
+                  <AppIcon name="plus" size={20} color={colors.primaryText} />
+                  <Text
+                    style={[
+                      typography.bodyMedium,
+                      styles.addMoreLabel,
+                      { color: colors.primaryText },
+                    ]}
+                  >
+                    Add more tyres
+                  </Text>
+                </View>
+                <AppIcon
+                  name="chevron-right"
+                  size={20}
+                  color={colors.primaryText}
+                />
+              </PressableScale>
+            </Animated.View>
+
+            {/* Compact Order-Level Free Fitting Switch Card */}
+            <Animated.View
+              layout={sectionLayout}
               style={[
                 styles.fittingCard,
                 {
@@ -282,24 +350,11 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
                 },
               ]}
             >
-              <View
-                style={[
-                  styles.fittingIconBox,
-                  {
-                    backgroundColor: isFreeFittingActive
-                      ? colors.surface
-                      : colors.backgroundSubtle,
-                  },
-                ]}
-              >
-                <AppIcon
-                  name={isFreeFittingActive ? "check-circle" : "wrench-outline"}
-                  size={22}
-                  color={
-                    isFreeFittingActive ? colors.success : colors.textMuted
-                  }
-                />
-              </View>
+              <AppIcon
+                name={isFreeFittingActive ? "check-circle" : "wrench-outline"}
+                size={22}
+                color={isFreeFittingActive ? colors.success : colors.textMuted}
+              />
 
               <View style={styles.fittingCopy}>
                 <Text
@@ -308,25 +363,21 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
                     styles.fittingTitle,
                     { color: colors.text },
                   ]}
+                  numberOfLines={1}
                 >
                   Free fitting at Vapi shop
                 </Text>
-                <Text
-                  style={[
-                    typography.caption,
-                    {
-                      color: isFreeFittingActive
-                        ? colors.success
-                        : colors.textMuted,
-                    },
-                  ]}
-                >
-                  {totals.qualifiesForFreeFitting
-                    ? isFreeFittingActive
-                      ? "Included free with your 2+ tyres"
-                      : "Turn on for complimentary fitting"
-                    : `Add ${remainingForFreeFitting} more tyre to unlock (2+ tyres)`}
-                </Text>
+                {!totals.qualifiesForFreeFitting ? (
+                  <Text
+                    style={[
+                      typography.caption,
+                      { color: colors.textSecondary },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    Add {remainingForFreeFitting} more tyre to unlock
+                  </Text>
+                ) : null}
               </View>
 
               <Switch
@@ -337,10 +388,11 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
                 thumbColor={colors.onPrimary}
                 accessibilityLabel="Free fitting at Vapi shop"
               />
-            </View>
+            </Animated.View>
 
-            {/* Total Card with Struck-Through MRP & Perk Progress */}
-            <View
+            {/* Compact Total Card with Struck-Through MRP & Locked-Only Progress Bar */}
+            <Animated.View
+              layout={sectionLayout}
               style={[
                 styles.totalCard,
                 {
@@ -351,7 +403,10 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
             >
               <View style={styles.totalRow}>
                 <Text
-                  style={[typography.bodyMedium, { color: colors.textMuted }]}
+                  style={[
+                    typography.bodyMedium,
+                    { color: colors.textSecondary },
+                  ]}
                 >
                   Total
                 </Text>
@@ -391,77 +446,7 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
               </View>
 
               <PerkProgressBar totalTyres={totals.totalTyres} />
-            </View>
-
-            {/* Compact Address & Payment Summary Row */}
-            <PressableScale
-              onPress={() => setDetailsSheetOpen(true)}
-              accessibilityRole="button"
-              accessibilityLabel={
-                detailsComplete
-                  ? "Edit saved address and payment preference"
-                  : "Add address and payment preference"
-              }
-              style={[
-                styles.summaryCard,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.summaryIconBox,
-                  { backgroundColor: colors.accentSoft },
-                ]}
-              >
-                <AppIcon
-                  name="map-marker-outline"
-                  size={20}
-                  color={colors.primaryText}
-                />
-              </View>
-
-              <View style={styles.summaryCopy}>
-                <Text
-                  style={[
-                    typography.bodyMedium,
-                    styles.summaryTitle,
-                    { color: colors.text },
-                  ]}
-                >
-                  Address and payment
-                </Text>
-                <Text
-                  style={[typography.caption, { color: colors.textMuted }]}
-                  numberOfLines={1}
-                >
-                  {detailsComplete
-                    ? [paymentSummaryLabel, addressPreview]
-                        .filter(Boolean)
-                        .join(" · ")
-                    : "Add address and payment preference"}
-                </Text>
-              </View>
-
-              <View style={styles.summaryAction}>
-                <Text
-                  style={[
-                    typography.caption,
-                    styles.summaryActionText,
-                    { color: colors.primaryText },
-                  ]}
-                >
-                  {detailsComplete ? "Edit" : "Add"}
-                </Text>
-                <AppIcon
-                  name="chevron-right"
-                  size={18}
-                  color={colors.primaryText}
-                />
-              </View>
-            </PressableScale>
+            </Animated.View>
 
             {handoffError ? (
               <View
@@ -489,32 +474,9 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
                 </Text>
               </View>
             ) : null}
-
-            {/* Short Confirmation Note */}
-            <View
-              style={[
-                styles.noteBox,
-                {
-                  backgroundColor: colors.backgroundSubtle,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <AppIcon
-                name="shield-check-outline"
-                size={20}
-                color={colors.success}
-              />
-              <Text
-                style={[typography.body, styles.noteText, { color: colors.text }]}
-              >
-                Confirmed on WhatsApp — no online payment needed. Pay directly
-                at our Vapi shop or on delivery.
-              </Text>
-            </View>
           </ScrollView>
 
-          {/* Docked Primary WhatsApp CTA */}
+          {/* Docked Primary WhatsApp CTA with Quiet One-Line Helper Above */}
           <Animated.View
             onLayout={handleDockLayout}
             style={[
@@ -529,12 +491,21 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
               },
             ]}
           >
+            <Animated.Text
+              entering={
+                motionEnabled ? FadeIn.duration(motion.duration.tap) : undefined
+              }
+              style={[styles.quietHelperText, { color: colors.textMuted }]}
+            >
+              {BAG_PAYMENT_NOTE}
+            </Animated.Text>
+
             <PrimaryButton
               variant="whatsapp"
               disabled={handoffSuccess}
               icon={handoffSuccess ? "check-circle" : "whatsapp"}
               label={handoffSuccess ? "Opening WhatsApp…" : ctaLabel}
-              onPress={handlePrimaryWhatsAppPress}
+              onPress={() => setDetailsSheetOpen(true)}
             />
           </Animated.View>
 
@@ -542,10 +513,40 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
           <OrderDetailsSheet
             visible={detailsSheetOpen}
             initialDetails={customerDetails}
+            summaryLabel={sheetSummaryLabel}
             ctaLabel={ctaLabel}
             onClose={() => setDetailsSheetOpen(false)}
             onConfirm={handleConfirmOrderDetails}
           />
+
+          {/* Brief Green Check Confirmation before opening wa.me */}
+          {handoffSuccess ? (
+            <Animated.View
+              pointerEvents="none"
+              entering={FadeIn.duration(motion.duration.tap)}
+              exiting={FadeOut.duration(motion.duration.tap)}
+              style={styles.handoffPillWrap}
+            >
+              <View
+                style={[
+                  styles.handoffPill,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.whatsapp,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name="check-circle"
+                  size={22}
+                  color={colors.whatsapp}
+                />
+                <Text style={[typography.bodyMedium, { color: colors.text }]}>
+                  Opening WhatsApp…
+                </Text>
+              </View>
+            </Animated.View>
+          ) : null}
         </>
       )}
     </Screen>
@@ -559,7 +560,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: screenPadding.compact,
     paddingVertical: spacing.sm + 2,
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   backButton: {
     width: touchTarget.minIcon,
@@ -578,6 +579,16 @@ const styles = StyleSheet.create({
   headerSpacer: {
     width: touchTarget.minIcon,
   },
+  clearBagBtn: {
+    minHeight: touchTarget.minIcon,
+    paddingHorizontal: spacing.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  clearBagLabel: {
+    fontWeight: "700",
+    fontSize: 14,
+  },
   scrollContent: {
     padding: screenPadding.compact,
     gap: spacing.md,
@@ -585,24 +596,36 @@ const styles = StyleSheet.create({
   section: {
     gap: spacing.sm + 2,
   },
-  fittingCard: {
+  addMoreRow: {
+    minHeight: touchTarget.minIcon,
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm + 4,
-    padding: spacing.md,
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
     borderRadius: radius.md,
     borderWidth: 1,
   },
-  fittingIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.sm,
+  addMoreLeft: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: spacing.sm,
+  },
+  addMoreLabel: {
+    fontWeight: "700",
+  },
+  fittingCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm + 2,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radius.md,
+    borderWidth: 1,
   },
   fittingCopy: {
     flex: 1,
-    gap: 2,
+    gap: 1,
   },
   fittingTitle: {
     fontWeight: "700",
@@ -629,50 +652,6 @@ const styles = StyleSheet.create({
     textDecorationLine: "line-through",
     fontWeight: "600",
   },
-  summaryCard: {
-    minHeight: touchTarget.primaryCtaHeight + 8,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm + 4,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 4,
-    borderRadius: radius.md,
-    borderWidth: 1,
-  },
-  summaryIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.sm,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  summaryCopy: {
-    flex: 1,
-    gap: 2,
-  },
-  summaryTitle: {
-    fontWeight: "700",
-  },
-  summaryAction: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-  },
-  summaryActionText: {
-    fontWeight: "700",
-    fontSize: 14,
-  },
-  noteBox: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.sm + 2,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-  },
-  noteText: {
-    flex: 1,
-  },
   errorBox: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -692,12 +671,39 @@ const styles = StyleSheet.create({
     bottom: 0,
     borderTopWidth: 1,
     paddingHorizontal: screenPadding.compact,
-    paddingTop: spacing.sm + 4,
+    paddingTop: spacing.sm + 2,
+    gap: spacing.xs + 2,
     ...Platform.select({
       web: {
         backdropFilter: "blur(14px)",
       },
     }),
+  },
+  quietHelperText: {
+    fontSize: 13,
+    lineHeight: 17,
+    fontWeight: "500",
+    textAlign: "center",
+  },
+  handoffPillWrap: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 20,
+  },
+  handoffPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md + 4,
+    paddingVertical: spacing.sm + 4,
+    borderRadius: radius.full,
+    borderWidth: 1.5,
+    elevation: 6,
   },
   emptyState: {
     flex: 1,

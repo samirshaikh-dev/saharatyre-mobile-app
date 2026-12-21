@@ -29,6 +29,7 @@ import {
   motion,
   radius,
   spacing,
+  tabularNums,
   touchTarget,
   typography,
 } from "@/theme";
@@ -43,6 +44,7 @@ const MIN_ADDRESS_LENGTH = 10;
 interface OrderDetailsSheetProps {
   visible: boolean;
   initialDetails: CustomerOrderDetails;
+  summaryLabel: string;
   ctaLabel: string;
   onClose: () => void;
   onConfirm: (details: CustomerOrderDetails) => void;
@@ -194,6 +196,7 @@ function PaymentTile({ label, icon, selected, onPress }: PaymentTileProps) {
 export function OrderDetailsSheet({
   visible,
   initialDetails,
+  summaryLabel,
   ctaLabel,
   onClose,
   onConfirm,
@@ -202,6 +205,7 @@ export function OrderDetailsSheet({
   return (
     <OrderDetailsSheetInner
       initialDetails={initialDetails}
+      summaryLabel={summaryLabel}
       ctaLabel={ctaLabel}
       onClose={onClose}
       onConfirm={onConfirm}
@@ -211,6 +215,7 @@ export function OrderDetailsSheet({
 
 function OrderDetailsSheetInner({
   initialDetails,
+  summaryLabel,
   ctaLabel,
   onClose,
   onConfirm,
@@ -302,8 +307,15 @@ function OrderDetailsSheetInner({
                 <Text style={[typography.title, { color: colors.text }]}>
                   Almost done
                 </Text>
-                <Text style={[typography.caption, { color: colors.textMuted }]}>
-                  Saved on your phone for faster WhatsApp orders
+                <Text
+                  style={[
+                    typography.caption,
+                    tabularNums,
+                    styles.summaryText,
+                    { color: colors.textSecondary },
+                  ]}
+                >
+                  {summaryLabel}
                 </Text>
               </View>
               <PressableScale
@@ -501,6 +513,9 @@ const styles = StyleSheet.create({
   headerTitleWrap: {
     flex: 1,
     gap: 2,
+  },
+  summaryText: {
+    fontWeight: "700",
   },
   closeBtn: {
     width: touchTarget.minIcon,

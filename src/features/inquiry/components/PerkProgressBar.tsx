@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import Animated, {
+  FadeIn,
+  FadeOut,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -17,8 +19,8 @@ interface PerkProgressBarProps {
 
 /**
  * Progress-to-perk bar for the real Vapi shop offer (Free Fitting on 2+ tyres).
- * Animates only `transform: [{ translateX }]` on the UI thread using a track
- * width measured once on layout.
+ * Shown ONLY while the offer is still locked; hides once unlocked so the
+ * free-fitting toggle card is the single source of truth.
  */
 export function PerkProgressBar({ totalTyres }: PerkProgressBarProps) {
   const { colors } = useTheme();
@@ -27,7 +29,7 @@ export function PerkProgressBar({ totalTyres }: PerkProgressBarProps) {
   const threshold = FREE_FITTING_TYRE_THRESHOLD;
   const ratio =
     threshold > 0 ? Math.max(0, Math.min(totalTyres / threshold, 1)) : 0;
-  const unlocked = threshold > 0 && totalTyres >= threshold;
+  const isLocked = threshold > 0 && totalTyres < threshold;
 
   const progress = useSharedValue(ratio);
   const trackWidth = useSharedValue(0);
@@ -58,29 +60,32 @@ export function PerkProgressBar({ totalTyres }: PerkProgressBarProps) {
     };
   });
 
-  if (!threshold || threshold <= 0) return null;
+  if (!isLocked) return null;
 
-  const remaining = Math.max(0, threshold - totalTyres);
+  const remaining = threshold - totalTyres;
 
   return (
-    <View style={styles.wrap}>
+    <Animated.View
+      entering={motionEnabled ? FadeIn.duration(motion.duration.tap) : undefined}
+      exiting={motionEnabled ? FadeOut.duration(motion.duration.tap) : undefined}
+      style={styles.wrap}
+    >
       <View style={styles.labelRow}>
         <AppIcon
-          name={unlocked ? "check-circle" : "wrench-outline"}
-          size={16}
-          color={unlocked ? colors.success : colors.primaryText}
+          name="wrench-outline"
+          size={15}
+          color={colors.primaryText}
         />
         <Text
           style={[
             typography.caption,
             tabularNums,
             styles.label,
-            { color: unlocked ? colors.success : colors.textSecondary },
+            { color: colors.textSecondary },
           ]}
         >
-          {unlocked
-            ? `Free Fitting in Vapi unlocked! ✨`
-            : `You've added ${totalTyres} of ${threshold} tyres — ${remaining} more to unlock Free Fitting in Vapi`}
+          Add {remaining} more {remaining === 1 ? "tyre" : "tyres"} for free
+          fitting
         </Text>
       </View>
 
@@ -88,17 +93,21 @@ export function PerkProgressBar({ totalTyres }: PerkProgressBarProps) {
         onLayout={handleTrackLayout}
         style={[styles.track, { backgroundColor: colors.backgroundSubtle }]}
         accessibilityRole="progressbar"
-        accessibilityValue={{ min: 0, max: threshold, now: Math.min(totalTyres, threshold) }}
+        accessibilityValue={{
+          min: 0,
+          max: threshold,
+          now: totalTyres,
+        }}
       >
         <Animated.View
           style={[
             styles.fill,
             fillAnimatedStyle,
-            { backgroundColor: unlocked ? colors.success : colors.primary },
+            { backgroundColor: colors.primary },
           ]}
         />
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -113,11 +122,11 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   label: {
-    fontWeight: "700",
+    fontWeight: "600",
     flexShrink: 1,
   },
   track: {
-    height: 8,
+    height: 7,
     borderRadius: radius.full,
     overflow: "hidden",
   },

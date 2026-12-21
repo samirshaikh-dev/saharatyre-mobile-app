@@ -162,3 +162,10 @@ export const DEFAULT_FITTING_FEE_INR = 100;
  * Set to null or <= 0 to hide the perk progress bar completely.
  */
 export const FREE_FITTING_TYRE_THRESHOLD = 2;
+
+/**
+ * Quiet helper line shown above the Bag screen WhatsApp CTA.
+ * Confirm with shop owner whether to keep "or on delivery".
+ */
+export const BAG_PAYMENT_NOTE =
+  "No online payment. Pay at our Vapi shop or on delivery.";
