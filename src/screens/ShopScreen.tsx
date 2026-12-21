@@ -16,11 +16,14 @@ import { BrandHeader } from "@/components/ui/BrandHeader";
 import { PressableScale } from "@/components/ui/PressableScale";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
+import { SkeletonBlock, useSkeletonShimmer } from "@/components/ui/Skeleton";
 import {
   getShopOpenStatus,
   type ShopOpenStatus,
 } from "@/constants/shop";
+import { ShopScreenSkeleton } from "@/features/shop/components/ShopScreenSkeleton";
 import { useTheme } from "@/hooks";
+import { hasApiBaseUrl } from "@/services/api/client";
 import { logQuoteInquiry } from "@/services/inquiryApi";
 import { fetchShopStatus } from "@/services/shopApi";
 import { useShopConfig } from "@/store";
@@ -145,10 +148,12 @@ function TyreSidewallIllustration() {
 
 export function ShopScreen() {
   const { colors } = useTheme();
-  const { shopConfig } = useShopConfig();
+  const { shopConfig, loading: shopConfigLoading } = useShopConfig();
+  const shimmerStyle = useSkeletonShimmer();
   const insets = useSafeAreaInsets();
   const scrollTabBar = useOptionalScrollTabBar();
   const [actionError, setActionError] = useState<string | null>(null);
+  const [statusLoading, setStatusLoading] = useState(() => hasApiBaseUrl());
   const [openStatus, setOpenStatus] = useState<ShopOpenStatus>(() =>
     getShopOpenStatus(new Date(), shopConfig.openingHours)
   );
@@ -164,11 +169,21 @@ export function ShopScreen() {
 
       const syncStatus = () => {
         setOpenStatus(getShopOpenStatus(new Date(), shopConfig.openingHours));
-        void fetchShopStatus().then((live) => {
-          if (active && live) {
-            setOpenStatus(live);
-          }
-        });
+        if (!hasApiBaseUrl()) {
+          setStatusLoading(false);
+          return;
+        }
+        void fetchShopStatus()
+          .then((live) => {
+            if (active && live) {
+              setOpenStatus(live);
+            }
+          })
+          .finally(() => {
+            if (active) {
+              setStatusLoading(false);
+            }
+          });
       };
 
       syncStatus();
@@ -255,20 +270,25 @@ export function ShopScreen() {
     }
   };
 
+  const bottomPadding =
+    (scrollTabBar && scrollTabBar.tabBarHeightPx > 0
+      ? scrollTabBar.tabBarHeightPx
+      : insets.bottom) + spacing.lg;
+
   return (
     <Screen edges={["top"]}>
       {/* Shared Brand Header */}
       <BrandHeader />
 
+      {shopConfigLoading ? (
+        <ShopScreenSkeleton bottomPadding={bottomPadding} />
+      ) : (
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollContent,
           {
-            paddingBottom:
-              (scrollTabBar && scrollTabBar.tabBarHeightPx > 0
-                ? scrollTabBar.tabBarHeightPx
-                : insets.bottom) + spacing.lg,
+            paddingBottom: bottomPadding,
           },
         ]}
       >
@@ -445,6 +465,12 @@ export function ShopScreen() {
         >
           {/* Open / Closed Status Badge */}
           <View style={styles.statusHeaderRow}>
+            {statusLoading ? (
+              <SkeletonBlock
+                shimmerStyle={shimmerStyle}
+                style={styles.statusBadgeSkeleton}
+              />
+            ) : (
             <View
               style={[
                 styles.openBadge,
@@ -482,6 +508,7 @@ export function ShopScreen() {
                 {openStatus.label}
               </Text>
             </View>
+            )}
           </View>
 
           <View style={styles.infoRow}>
@@ -672,6 +699,7 @@ export function ShopScreen() {
           </PressableScale>
         </View>
       </ScrollView>
+      )}
     </Screen>
   );
 }
@@ -758,6 +786,11 @@ const styles = StyleSheet.create({
   statusHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
+  },
+  statusBadgeSkeleton: {
+    width: 170,
+    height: 30,
+    borderRadius: radius.full,
   },
   openBadge: {
     flexDirection: "row",

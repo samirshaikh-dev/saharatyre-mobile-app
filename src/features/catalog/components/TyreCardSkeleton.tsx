@@ -1,17 +1,9 @@
-import { useFocusEffect } from "expo-router";
-import { memo, useCallback, useState } from "react";
+import { memo } from "react";
 import { StyleSheet, View } from "react-native";
-import Animated, {
-  cancelAnimation,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withSequence,
-  withTiming,
-} from "react-native-reanimated";
 
-import { useMotionEnabled, useTheme } from "@/hooks";
-import { motion, radius, spacing, touchTarget } from "@/theme";
+import { SkeletonBlock, useSkeletonShimmer } from "@/components/ui/Skeleton";
+import { useTheme } from "@/hooks";
+import { radius, spacing, touchTarget } from "@/theme";
 
 interface TyreCardSkeletonProps {
   count?: number;
@@ -20,10 +12,9 @@ interface TyreCardSkeletonProps {
 function TyreCardSkeletonItem({
   shimmerStyle,
 }: {
-  shimmerStyle: ReturnType<typeof useAnimatedStyle>;
+  shimmerStyle: ReturnType<typeof useSkeletonShimmer>;
 }) {
   const { colors } = useTheme();
-  const blockBg = colors.backgroundSubtle;
 
   return (
     <View
@@ -35,51 +26,24 @@ function TyreCardSkeletonItem({
         },
       ]}
     >
-      <Animated.View
-        style={[styles.imageBox, { backgroundColor: blockBg }, shimmerStyle]}
-      />
+      <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.imageBox} />
 
       <View style={styles.rightCol}>
         <View style={styles.infoBlock}>
-          <Animated.View
-            style={[styles.sizeBar, { backgroundColor: blockBg }, shimmerStyle]}
-          />
-          <Animated.View
-            style={[
-              styles.brandBar,
-              { backgroundColor: blockBg },
-              shimmerStyle,
-            ]}
-          />
-          <Animated.View
-            style={[styles.fitsBar, { backgroundColor: blockBg }, shimmerStyle]}
-          />
+          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.sizeBar} />
+          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.brandBar} />
+          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.fitsBar} />
         </View>
 
         <View style={styles.bottomRow}>
           <View style={styles.priceCol}>
-            <Animated.View
-              style={[
-                styles.priceBar,
-                { backgroundColor: blockBg },
-                shimmerStyle,
-              ]}
+            <SkeletonBlock
+              shimmerStyle={shimmerStyle}
+              style={styles.priceBar}
             />
-            <Animated.View
-              style={[
-                styles.tagBar,
-                { backgroundColor: blockBg },
-                shimmerStyle,
-              ]}
-            />
+            <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.tagBar} />
           </View>
-          <Animated.View
-            style={[
-              styles.addPill,
-              { backgroundColor: blockBg },
-              shimmerStyle,
-            ]}
-          />
+          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.addPill} />
         </View>
       </View>
     </View>
@@ -87,38 +51,7 @@ function TyreCardSkeletonItem({
 }
 
 function TyreCardSkeletonListComponent({ count = 5 }: TyreCardSkeletonProps) {
-  const motionEnabled = useMotionEnabled();
-  const [isFocused, setIsFocused] = useState(true);
-  const opacity = useSharedValue(motionEnabled ? 0.45 : 0.7);
-
-  useFocusEffect(
-    useCallback(() => {
-      setIsFocused(true);
-      if (motionEnabled) {
-        opacity.set(
-          withRepeat(
-            withSequence(
-              withTiming(0.9, { duration: motion.duration.shimmer }),
-              withTiming(0.4, { duration: motion.duration.shimmer })
-            ),
-            -1,
-            false
-          )
-        );
-      } else {
-        opacity.set(0.7);
-      }
-
-      return () => {
-        setIsFocused(false);
-        cancelAnimation(opacity);
-      };
-    }, [motionEnabled, opacity])
-  );
-
-  const shimmerStyle = useAnimatedStyle(() => ({
-    opacity: isFocused ? opacity.value : 0.7,
-  }));
+  const shimmerStyle = useSkeletonShimmer();
 
   return (
     <View

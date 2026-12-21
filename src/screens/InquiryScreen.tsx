@@ -24,6 +24,7 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { InquiryItemRow } from "@/features/inquiry/components/InquiryItemRow";
+import { InquiryScreenSkeleton } from "@/features/inquiry/components/InquiryScreenSkeleton";
 import { OrderDetailsSheet } from "@/features/inquiry/components/OrderDetailsSheet";
 import { PerkProgressBar } from "@/features/inquiry/components/PerkProgressBar";
 import { useMotionEnabled, useTheme } from "@/hooks";
@@ -62,6 +63,7 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
     totals,
     customerDetails,
     freeFittingEnabled,
+    hydrated,
     addTyre,
     decrementTyre,
     setFreeFittingEnabled,
@@ -318,11 +320,11 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
               { color: colors.textSecondary },
             ]}
           >
-            {tyreCountLabel} selected
+            {hydrated ? `${tyreCountLabel} selected` : "Loading bag…"}
           </Text>
         </View>
 
-        {items.length > 0 ? (
+        {hydrated && items.length > 0 ? (
           <PressableScale
             onPress={handleConfirmClearBag}
             accessibilityRole="button"
@@ -344,7 +346,9 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
         ) : null}
       </View>
 
-      {items.length === 0 ? (
+      {!hydrated ? (
+        <InquiryScreenSkeleton bottomPadding={tabBarClearance + spacing.lg} />
+      ) : items.length === 0 ? (
         <View
           style={[
             styles.emptyState,

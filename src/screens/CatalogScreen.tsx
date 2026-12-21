@@ -218,7 +218,7 @@ export function CatalogScreen() {
             ) : undefined
           }
           ListEmptyComponent={
-            loading ? (
+            loading || (refreshing && tyres.length === 0) ? (
               <TyreCardSkeletonList count={5} />
             ) : error && tyres.length === 0 ? (
               <View style={styles.emptyWrap}>
