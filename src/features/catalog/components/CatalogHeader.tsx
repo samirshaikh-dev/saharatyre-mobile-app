@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import {
   Platform,
   StyleSheet,
-  Text,
   TextInput,
   View,
   type LayoutChangeEvent,
@@ -32,7 +31,6 @@ interface CatalogHeaderProps {
   onChangeSearchQuery: (query: string) => void;
   onPressVoiceSearch: () => void;
   isVoiceActive?: boolean;
-  freshnessLabel: string | null;
   activeFilter: VehicleFilter;
   counts: Record<VehicleFilter, number>;
   onSelectFilter: (filter: VehicleFilter) => void;
@@ -46,7 +44,6 @@ export function CatalogHeader({
   onChangeSearchQuery,
   onPressVoiceSearch,
   isVoiceActive = false,
-  freshnessLabel,
   activeFilter,
   counts,
   onSelectFilter,
@@ -133,29 +130,7 @@ export function CatalogHeader({
     >
       {/* Pinned Shared Brand Header */}
       <View style={[styles.brandLayer, { backgroundColor: colors.surface }]}>
-        <BrandHeader
-          showBottomBorder={false}
-          rightSlot={
-            freshnessLabel ? (
-              <View style={styles.freshnessWrap}>
-                <AppIcon
-                  name="clock-outline"
-                  size={13}
-                  color={colors.textSecondary}
-                />
-                <Text
-                  style={[
-                    styles.freshnessText,
-                    { color: colors.textSecondary },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {freshnessLabel}
-                </Text>
-              </View>
-            ) : null
-          }
-        />
+        <BrandHeader showBottomBorder={false} />
       </View>
 
       {/* Collapsible Search Bar (slides behind BrandHeader on scroll down) */}
@@ -265,16 +240,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: screenPadding.compact,
     paddingBottom: spacing.sm + 2,
     borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  freshnessWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  freshnessText: {
-    fontSize: 13,
-    lineHeight: 16,
-    fontWeight: "600",
   },
   searchBar: {
     minHeight: 48,

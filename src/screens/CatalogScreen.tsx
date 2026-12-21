@@ -14,7 +14,6 @@ import { TyreDetailSheet } from "@/components/TyreDetailSheet";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { PressableScale } from "@/components/ui/PressableScale";
 import { Screen } from "@/components/ui/Screen";
-import { env } from "@/config/env";
 import { CatalogHeader } from "@/features/catalog/components/CatalogHeader";
 import { FloatingBagBar } from "@/features/catalog/components/FloatingBagBar";
 import { TyreCard } from "@/features/catalog/components/TyreCard";
@@ -26,37 +25,7 @@ import {
   useTabBarScrollHandler,
 } from "@/store/ScrollTabBarContext";
 import { radius, screenPadding, spacing, typography } from "@/theme";
-import type { Tyre, TyreDataSource, VehicleFilter } from "@/types/tyre";
-
-const STALE_THRESHOLD_MS = 3 * 60 * 60 * 1000; // 3 hours
-
-function getFreshnessLabel(
-  dataSource: TyreDataSource,
-  cachedAt: string | null
-): string | null {
-  const isOffline =
-    env.apiUrl.trim().length > 0 && dataSource !== "api";
-
-  if (isOffline) {
-    return "Prices may be old";
-  }
-
-  if (!cachedAt) {
-    return null;
-  }
-
-  const parsedMs = Date.parse(cachedAt);
-  if (!Number.isFinite(parsedMs)) {
-    return null;
-  }
-
-  const ageMs = Math.max(0, Date.now() - parsedMs);
-  if (ageMs >= STALE_THRESHOLD_MS) {
-    return "Prices may be old";
-  }
-
-  return null;
-}
+import type { Tyre, VehicleFilter } from "@/types/tyre";
 
 export function CatalogScreen() {
   const { colors } = useTheme();
@@ -72,8 +41,7 @@ export function CatalogScreen() {
     rememberVehicleFilter,
   } = useInquiry();
 
-  const { tyres, dataSource, cachedAt, loading, refreshing, refresh } =
-    useTyres();
+  const { tyres, loading, refreshing, refresh } = useTyres();
   const [selectedFilter, setSelectedFilter] = useState<VehicleFilter | null>(
     null
   );
@@ -159,7 +127,6 @@ export function CatalogScreen() {
   );
 
   const selectedItem = selectedTyre ? getItem(selectedTyre.id) : undefined;
-  const freshnessLabel = getFreshnessLabel(dataSource, cachedAt);
   const tabBarClearance =
     scrollTabBar && scrollTabBar.tabBarHeightPx > 0
       ? scrollTabBar.tabBarHeightPx
@@ -177,7 +144,6 @@ export function CatalogScreen() {
           onChangeSearchQuery={setSearchQuery}
           onPressVoiceSearch={handleVoiceSearch}
           isVoiceActive={showVoiceNotice}
-          freshnessLabel={freshnessLabel}
           activeFilter={activeFilter}
           counts={counts}
           onSelectFilter={handleSelectFilter}
