@@ -1,6 +1,12 @@
 import { usePathname } from "expo-router";
 import { useEffect, useRef } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import {
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from "react-native";
 import Animated, {
   FadeIn,
   FadeOut,
@@ -35,6 +41,8 @@ interface FloatingBagBarProps {
   onPressReview: () => void;
   /** Set false when docked above the bottom tab bar. */
   withSafeAreaBottom?: boolean;
+  /** Reports measured bar height (including vertical gap) for list bottom padding. */
+  onHeightChange?: (height: number) => void;
 }
 
 const FLOAT_GAP = 10;
@@ -43,6 +51,7 @@ export function FloatingBagBar({
   totals,
   onPressReview,
   withSafeAreaBottom = true,
+  onHeightChange,
 }: FloatingBagBarProps) {
   const { colors } = useTheme();
   const motionEnabled = useMotionEnabled();
@@ -127,13 +136,20 @@ export function FloatingBagBar({
     ? SlideOutDown.duration(motion.duration.exit)
     : FadeOut.duration(motion.duration.tap);
 
+  const handleCardLayout = (event: LayoutChangeEvent) => {
+    const h = Math.ceil(event.nativeEvent.layout.height);
+    if (h > 0) {
+      onHeightChange?.(h + FLOAT_GAP);
+    }
+  };
+
   return (
     <Animated.View
       pointerEvents="box-none"
       style={[styles.dockWrap, dockAnimatedStyle]}
     >
       <Animated.View entering={entering} exiting={exiting}>
-        <Animated.View style={pulseAnimatedStyle}>
+        <Animated.View style={pulseAnimatedStyle} onLayout={handleCardLayout}>
           <PressableScale
             onPress={onPressReview}
             haptic="light"

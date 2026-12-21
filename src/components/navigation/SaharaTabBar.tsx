@@ -6,6 +6,7 @@ import {
   View,
   type LayoutChangeEvent,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
   FadeIn,
   FadeOut,
@@ -57,12 +58,13 @@ export function SaharaTabBar({
   descriptors,
   emitter,
   navigateToTab,
-  insets,
 }: SaharaTabBarProps) {
   const { colors } = useTheme();
   const motionEnabled = useMotionEnabled();
+  const insets = useSafeAreaInsets();
   const { totals } = useInquiry();
-  const { tabBarHidden, tabBarHeight, showTabBar } = useScrollTabBar();
+  const { tabBarHidden, tabBarHeight, setTabBarHeightPx, showTabBar } =
+    useScrollTabBar();
 
   const bagCount = totals.totalTyres;
   const badgeText = bagCount > 99 ? "99+" : String(bagCount);
@@ -101,7 +103,7 @@ export function SaharaTabBar({
   const handleBarLayout = (event: LayoutChangeEvent) => {
     const h = event.nativeEvent.layout.height;
     if (h > 0) {
-      tabBarHeight.set(h);
+      setTabBarHeightPx(h);
     }
   };
 

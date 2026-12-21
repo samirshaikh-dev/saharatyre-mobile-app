@@ -27,7 +27,10 @@ import { TyreCard } from "@/features/catalog/components/TyreCard";
 import { TyreCardSkeletonList } from "@/features/catalog/components/TyreCardSkeleton";
 import { useMotionEnabled, useTheme, useTyres } from "@/hooks";
 import { useInquiry } from "@/store";
-import { useTabBarScrollHandler } from "@/store/ScrollTabBarContext";
+import {
+  useOptionalScrollTabBar,
+  useTabBarScrollHandler,
+} from "@/store/ScrollTabBarContext";
 import { motion, radius, screenPadding, spacing, typography } from "@/theme";
 import type { Tyre, TyreDataSource, VehicleFilter } from "@/types/tyre";
 
@@ -73,6 +76,7 @@ export function CatalogScreen() {
   const { colors } = useTheme();
   const motionEnabled = useMotionEnabled();
   const insets = useSafeAreaInsets();
+  const scrollTabBar = useOptionalScrollTabBar();
   const {
     totals,
     lastPickFilter,
@@ -92,6 +96,7 @@ export function CatalogScreen() {
   const [selectedTyre, setSelectedTyre] = useState<Tyre | null>(null);
   const [showVoiceNotice, setShowVoiceNotice] = useState(false);
   const [animateEntrance, setAnimateEntrance] = useState(true);
+  const [bagBarHeight, setBagBarHeight] = useState(0);
 
   const listOpacity = useSharedValue(1);
   const prevFilterRef = useRef<VehicleFilter | null>(null);
@@ -202,8 +207,14 @@ export function CatalogScreen() {
 
   const selectedItem = selectedTyre ? getItem(selectedTyre.id) : undefined;
   const freshnessLabel = getFreshnessLabel(dataSource, cachedAt);
+  const tabBarClearance =
+    scrollTabBar && scrollTabBar.tabBarHeightPx > 0
+      ? scrollTabBar.tabBarHeightPx
+      : insets.bottom;
   const bottomClearance =
-    (totals.totalTyres > 0 ? 196 : 104) + insets.bottom;
+    tabBarClearance +
+    (totals.totalTyres > 0 ? bagBarHeight : 0) +
+    spacing.lg;
 
   return (
     <Screen edges={["top"]}>
@@ -334,6 +345,7 @@ export function CatalogScreen() {
         totals={totals}
         onPressReview={handleOpenInquiry}
         withSafeAreaBottom={false}
+        onHeightChange={setBagBarHeight}
       />
 
       <TyreDetailSheet

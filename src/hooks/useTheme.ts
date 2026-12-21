@@ -1,17 +1,15 @@
-import { useColorScheme } from "react-native";
-
 import { colors, type ColorScheme, type ThemeColors } from "@/theme";
 
-export function useTheme(overrideScheme?: ColorScheme): {
+/**
+ * SaharaTyre customer app is light-theme only so bright sunlight legibility
+ * stays consistent regardless of OS dark-mode settings.
+ */
+export function useTheme(): {
   colorScheme: ColorScheme;
   colors: ThemeColors;
 } {
-  const systemScheme = useColorScheme();
-  const colorScheme: ColorScheme =
-    overrideScheme ?? (systemScheme === "dark" ? "dark" : "light");
-
   return {
-    colorScheme,
-    colors: colors[colorScheme],
+    colorScheme: "light",
+    colors: colors.light,
   };
 }

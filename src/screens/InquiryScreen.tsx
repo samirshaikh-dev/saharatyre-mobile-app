@@ -221,7 +221,10 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
     .filter(Boolean)
     .join(", ");
 
-  const tabBarClearance = isTabScreen ? 76 + insets.bottom : insets.bottom;
+  const tabBarClearance =
+    isTabScreen && scrollTabBar && scrollTabBar.tabBarHeightPx > 0
+      ? scrollTabBar.tabBarHeightPx
+      : insets.bottom;
   const scrollBottomPadding = dockHeight + tabBarClearance + spacing.lg;
 
   return (
@@ -283,7 +286,7 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
           }
           style={[
             styles.emptyState,
-            isTabScreen && { paddingBottom: 96 + insets.bottom },
+            { paddingBottom: tabBarClearance + spacing.lg },
           ]}
         >
           <AppIcon name="tire" size={56} color={colors.textMuted} />

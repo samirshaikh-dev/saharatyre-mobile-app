@@ -24,6 +24,7 @@ import {
   type ShopOpenStatus,
 } from "@/constants/shop";
 import { useMotionEnabled, useTheme } from "@/hooks";
+import { useOptionalScrollTabBar } from "@/store/ScrollTabBarContext";
 import {
   motion,
   radius,
@@ -107,6 +108,7 @@ export function ShopScreen() {
   const { colors } = useTheme();
   const motionEnabled = useMotionEnabled();
   const insets = useSafeAreaInsets();
+  const scrollTabBar = useOptionalScrollTabBar();
   const [actionError, setActionError] = useState<string | null>(null);
   const [openStatus, setOpenStatus] = useState<ShopOpenStatus>(() =>
     getShopOpenStatus()
@@ -241,7 +243,12 @@ export function ShopScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: spacing.xl + 76 + insets.bottom },
+          {
+            paddingBottom:
+              (scrollTabBar && scrollTabBar.tabBarHeightPx > 0
+                ? scrollTabBar.tabBarHeightPx
+                : insets.bottom) + spacing.lg,
+          },
         ]}
       >
         {/* One-Tap Contact & Directions Actions */}

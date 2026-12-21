@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useState,
   type PropsWithChildren,
 } from "react";
 import {
@@ -19,8 +20,12 @@ import { motion } from "@/theme/motion";
 interface ScrollTabBarContextValue {
   /** 0 = tab bar visible, 1 = tab bar hidden (slid down). */
   tabBarHidden: SharedValue<number>;
-  /** Measured height of the bottom tab bar (px), updated once on layout. */
+  /** Measured height of the bottom tab bar (px, includes bottom safe-area inset), updated on layout. */
   tabBarHeight: SharedValue<number>;
+  /** React state mirror of measured tab bar height (px) for ScrollView/FlatList contentContainerStyle padding. */
+  tabBarHeightPx: number;
+  /** Updates both the UI-thread shared value and layout padding state when the tab bar measures. */
+  setTabBarHeightPx: (height: number) => void;
   /** Reset tab bar to visible (e.g. when switching tabs). */
   showTabBar: () => void;
 }
@@ -31,15 +36,33 @@ const ScrollTabBarContext = createContext<ScrollTabBarContextValue | null>(
 
 export function ScrollTabBarProvider({ children }: PropsWithChildren) {
   const tabBarHidden = useSharedValue(0);
-  const tabBarHeight = useSharedValue(72);
+  const tabBarHeight = useSharedValue(0);
+  const [tabBarHeightPx, setTabBarHeightState] = useState(0);
+
+  const setTabBarHeightPx = useCallback(
+    (height: number) => {
+      const rounded = Math.ceil(height);
+      if (rounded > 0) {
+        tabBarHeight.set(rounded);
+        setTabBarHeightState((prev) => (prev === rounded ? prev : rounded));
+      }
+    },
+    [tabBarHeight]
+  );
 
   const showTabBar = useCallback(() => {
     tabBarHidden.set(withTiming(0, { duration: motion.duration.exit }));
   }, [tabBarHidden]);
 
   const value = useMemo(
-    () => ({ tabBarHidden, tabBarHeight, showTabBar }),
-    [tabBarHidden, tabBarHeight, showTabBar]
+    () => ({
+      tabBarHidden,
+      tabBarHeight,
+      tabBarHeightPx,
+      setTabBarHeightPx,
+      showTabBar,
+    }),
+    [tabBarHidden, tabBarHeight, tabBarHeightPx, setTabBarHeightPx, showTabBar]
   );
 
   return (
