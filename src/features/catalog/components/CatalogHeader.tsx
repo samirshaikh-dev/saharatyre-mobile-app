@@ -1,11 +1,9 @@
 import { Image } from "expo-image";
 import { useFocusEffect } from "expo-router";
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, {
   cancelAnimation,
-  FadeIn,
-  FadeOut,
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
@@ -17,7 +15,10 @@ import Animated, {
 import logoSource from "@/assets/images/logo.png";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { PressableScale } from "@/components/ui/PressableScale";
-import { VehicleFilterBar } from "@/features/catalog/components/VehicleFilterBar";
+import {
+  SegmentedToggle,
+  type SegmentedToggleOption,
+} from "@/components/ui/SegmentedToggle";
 import { useMotionEnabled, useTheme } from "@/hooks";
 import { motion, radius, screenPadding, spacing, typography } from "@/theme";
 import type { VehicleFilter } from "@/types/tyre";
@@ -28,7 +29,6 @@ interface CatalogHeaderProps {
   onPressVoiceSearch: () => void;
   isVoiceActive?: boolean;
   freshnessLabel: string | null;
-  showCompactFilters: boolean;
   activeFilter: VehicleFilter;
   counts: Record<VehicleFilter, number>;
   onSelectFilter: (filter: VehicleFilter) => void;
@@ -40,7 +40,6 @@ export function CatalogHeader({
   onPressVoiceSearch,
   isVoiceActive = false,
   freshnessLabel,
-  showCompactFilters,
   activeFilter,
   counts,
   onSelectFilter,
@@ -49,6 +48,14 @@ export function CatalogHeader({
   const motionEnabled = useMotionEnabled();
   const focusProgress = useSharedValue(0);
   const micPulse = useSharedValue(1);
+
+  const vehicleOptions = useMemo<readonly SegmentedToggleOption<VehicleFilter>[]>(
+    () => [
+      { value: "bike", label: "Bike", icon: "motorbike", count: counts.bike },
+      { value: "scooty", label: "Scooty", icon: "moped", count: counts.scooty },
+    ],
+    [counts.bike, counts.scooty]
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -109,7 +116,7 @@ export function CatalogHeader({
         styles.wrapper,
         {
           backgroundColor: colors.surfaceScrim,
-          borderBottomColor: showCompactFilters ? colors.border : "transparent",
+          borderBottomColor: colors.border,
         },
       ]}
     >
@@ -221,21 +228,12 @@ export function CatalogHeader({
         </Animated.View>
       </Animated.View>
 
-      {/* Collapsed Slim Vehicle Chip Row when scrolled */}
-      {showCompactFilters ? (
-        <Animated.View
-          entering={FadeIn.duration(motion.duration.tap)}
-          exiting={FadeOut.duration(motion.duration.tap)}
-          style={styles.compactFilterWrap}
-        >
-          <VehicleFilterBar
-            mode="compact"
-            activeFilter={activeFilter}
-            counts={counts}
-            onSelectFilter={onSelectFilter}
-          />
-        </Animated.View>
-      ) : null}
+      {/* Sticky Segmented Vehicle Toggle */}
+      <SegmentedToggle
+        options={vehicleOptions}
+        value={activeFilter}
+        onChange={onSelectFilter}
+      />
     </View>
   );
 }
@@ -338,8 +336,5 @@ const styles = StyleSheet.create({
         elevation: 2,
       },
     }),
-  },
-  compactFilterWrap: {
-    paddingTop: 2,
   },
 });

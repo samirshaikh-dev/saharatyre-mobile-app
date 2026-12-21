@@ -8,9 +8,7 @@ import {
   View,
 } from "react-native";
 import Animated, {
-  Extrapolation,
   FadeIn,
-  interpolate,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -27,7 +25,6 @@ import { CatalogHeader } from "@/features/catalog/components/CatalogHeader";
 import { FloatingBagBar } from "@/features/catalog/components/FloatingBagBar";
 import { TyreCard } from "@/features/catalog/components/TyreCard";
 import { TyreCardSkeletonList } from "@/features/catalog/components/TyreCardSkeleton";
-import { VehicleFilterBar } from "@/features/catalog/components/VehicleFilterBar";
 import { useMotionEnabled, useTheme, useTyres } from "@/hooks";
 import { useInquiry } from "@/store";
 import { useTabBarScrollHandler } from "@/store/ScrollTabBarContext";
@@ -92,17 +89,17 @@ export function CatalogScreen() {
     null
   );
   const [searchQuery, setSearchQuery] = useState("");
-  const [showCompactFilters, setShowCompactFilters] = useState(false);
   const [selectedTyre, setSelectedTyre] = useState<Tyre | null>(null);
   const [showVoiceNotice, setShowVoiceNotice] = useState(false);
   const [animateEntrance, setAnimateEntrance] = useState(true);
 
-  const scrollY = useSharedValue(0);
   const listOpacity = useSharedValue(1);
   const prevFilterRef = useRef<VehicleFilter | null>(null);
 
   // Auto-select the customer's last picked vehicle on open (Last Vehicle Memory)
-  const activeFilter: VehicleFilter = selectedFilter ?? lastPickFilter ?? "all";
+  const rawFilter = selectedFilter ?? lastPickFilter;
+  const activeFilter: VehicleFilter =
+    rawFilter === "bike" || rawFilter === "scooty" ? rawFilter : "bike";
 
   // Allow capped entrance stagger only on first mount and filter changes, never on scroll.
   useEffect(() => {
@@ -154,12 +151,11 @@ export function CatalogScreen() {
     return { all: searchFilteredTyres.length, bike, scooty };
   }, [searchFilteredTyres]);
 
-  const filteredTyres = useMemo(() => {
-    if (activeFilter === "all") return searchFilteredTyres;
-    return searchFilteredTyres.filter(
-      (tyre) => tyre.vehicleType === activeFilter
-    );
-  }, [searchFilteredTyres, activeFilter]);
+  const filteredTyres = useMemo(
+    () =>
+      searchFilteredTyres.filter((tyre) => tyre.vehicleType === activeFilter),
+    [searchFilteredTyres, activeFilter]
+  );
 
   const handleSelectFilter = useCallback(
     (filter: VehicleFilter) => {
@@ -170,36 +166,7 @@ export function CatalogScreen() {
     [rememberVehicleFilter]
   );
 
-  const scrollHandler = useTabBarScrollHandler({
-    scrollY,
-    compactThreshold: {
-      showAt: 96,
-      hideAt: 36,
-      onChange: setShowCompactFilters,
-    },
-  });
-
-  const expandedTilesAnimStyle = useAnimatedStyle(() => {
-    if (!motionEnabled) {
-      return { opacity: 1, transform: [{ scale: 1 }] };
-    }
-    const opacity = interpolate(
-      scrollY.value,
-      [20, 96],
-      [1, 0],
-      Extrapolation.CLAMP
-    );
-    const scale = interpolate(
-      scrollY.value,
-      [20, 96],
-      [1, 0.96],
-      Extrapolation.CLAMP
-    );
-    return {
-      opacity,
-      transform: [{ scale }],
-    };
-  }, [motionEnabled]);
+  const scrollHandler = useTabBarScrollHandler();
 
   const listAnimatedStyle = useAnimatedStyle(() => ({
     opacity: listOpacity.value,
@@ -246,7 +213,6 @@ export function CatalogScreen() {
         onPressVoiceSearch={handleVoiceSearch}
         isVoiceActive={showVoiceNotice}
         freshnessLabel={freshnessLabel}
-        showCompactFilters={showCompactFilters}
         activeFilter={activeFilter}
         counts={counts}
         onSelectFilter={handleSelectFilter}
@@ -278,8 +244,8 @@ export function CatalogScreen() {
             />
           }
           ListHeaderComponent={
-            <View style={styles.listHeader}>
-              {showVoiceNotice ? (
+            showVoiceNotice ? (
+              <View style={styles.listHeader}>
                 <Animated.View
                   entering={FadeIn.duration(motion.duration.tap)}
                   style={[
@@ -314,17 +280,8 @@ export function CatalogScreen() {
                     <AppIcon name="close" size={18} color={colors.textMuted} />
                   </PressableScale>
                 </Animated.View>
-              ) : null}
-
-              <Animated.View style={expandedTilesAnimStyle}>
-                <VehicleFilterBar
-                  mode="expanded"
-                  activeFilter={activeFilter}
-                  counts={counts}
-                  onSelectFilter={handleSelectFilter}
-                />
-              </Animated.View>
-            </View>
+              </View>
+            ) : undefined
           }
           ListEmptyComponent={
             loading ? (
@@ -397,7 +354,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: screenPadding.compact,
-    paddingTop: spacing.xs,
+    paddingTop: spacing.sm + 2,
   },
   listHeader: {
     gap: spacing.sm + 2,
