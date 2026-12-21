@@ -175,7 +175,8 @@ export function InquiryProvider({ children }: PropsWithChildren) {
 
   const clearBag = useCallback(() => {
     setItems([]);
-  }, []);
+    void saveInquiryState({ items: [], area: selectedArea });
+  }, [selectedArea]);
 
   const totals = useMemo(() => calculateInquiryTotals(items), [items]);
 

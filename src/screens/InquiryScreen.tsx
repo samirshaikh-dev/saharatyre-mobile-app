@@ -60,6 +60,7 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
     decrementTyre,
     toggleFitting,
     setSelectedArea,
+    clearBag,
   } = useInquiry();
 
   const [handoffSuccess, setHandoffSuccess] = useState(false);
@@ -136,7 +137,9 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
         area: selectedArea,
       }).then((opened) => {
         setHandoffSuccess(false);
-        if (!opened) {
+        if (opened) {
+          clearBag();
+        } else {
           setHandoffError(
             `Could not open WhatsApp automatically. Message or call SaharaTyre Vapi at ${INQUIRY_DISPLAY_PHONE}.`
           );

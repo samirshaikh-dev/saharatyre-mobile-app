@@ -14,7 +14,8 @@ export const SHOP_CONFIG = {
   name: "SaharaTyre",
   city: "Vapi, Gujarat",
   /** Digits only with country code (can be overridden via EXPO_PUBLIC_SHOP_WHATSAPP_DIGITS). */
-  whatsappDigits: env.shopWhatsAppDigits || "918320927182",
+  whatsappDigits:
+    env.shopWhatsAppDigits.replace(/\D/g, "") || "918320927182",
   /** E.164 phone number for tel: links (can be overridden via EXPO_PUBLIC_SHOP_PHONE_DIGITS). */
   phoneDigits: env.shopPhoneDigits || "+918320927182",
   /** Human-readable phone number (can be overridden via EXPO_PUBLIC_SHOP_DISPLAY_PHONE). */
