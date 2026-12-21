@@ -1,13 +1,16 @@
 import { Image } from "expo-image";
 import * as Linking from "expo-linking";
-import { useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import {
   Platform,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import logoSource from "@/assets/images/logo.png";
@@ -15,25 +18,109 @@ import { AppIcon } from "@/components/ui/AppIcon";
 import { PressableScale } from "@/components/ui/PressableScale";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
-import { SHOP_CONFIG } from "@/constants/shop";
-import { useTheme } from "@/hooks";
-import { radius, screenPadding, spacing, touchTarget, typography } from "@/theme";
+import {
+  getShopOpenStatus,
+  SHOP_CONFIG,
+  type ShopOpenStatus,
+} from "@/constants/shop";
+import { useMotionEnabled, useTheme } from "@/hooks";
+import {
+  motion,
+  radius,
+  screenPadding,
+  spacing,
+  tabularNums,
+  touchTarget,
+  typography,
+} from "@/theme";
 
-type LanguageCode = "en" | "hi" | "gu";
+function TyreSidewallIllustration() {
+  const { colors } = useTheme();
 
-// TODO(i18n): Connect these options to a real i18n provider (e.g. i18next / expo-localization)
-// once Hindi and Gujarati string dictionaries are added to the app.
-const LANGUAGE_OPTIONS: { code: LanguageCode; label: string }[] = [
-  { code: "en", label: "English" },
-  { code: "hi", label: "हिन्दी" },
-  { code: "gu", label: "ગુજરાતી" },
-];
+  return (
+    <View
+      style={[
+        styles.sidewallBox,
+        {
+          backgroundColor: colors.backgroundSubtle,
+          borderColor: colors.border,
+        },
+      ]}
+      accessible
+      accessibilityLabel="Illustration of a tyre sidewall showing the highlighted size text 90/90-12"
+    >
+      <View
+        style={[
+          styles.tyreOuterRing,
+          {
+            backgroundColor: colors.text,
+            borderColor: colors.border,
+          },
+        ]}
+      >
+        <View
+          style={[
+            styles.tyreSidewall,
+            {
+              borderColor: colors.textMuted,
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.sizeHighlightPill,
+              {
+                backgroundColor: colors.primary,
+                borderColor: colors.surface,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.sizeHighlightText,
+                tabularNums,
+                { color: colors.onPrimary },
+              ]}
+            >
+              90/90-12
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.tyreRim,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <AppIcon name="tire" size={20} color={colors.textMuted} />
+          </View>
+        </View>
+      </View>
+    </View>
+  );
+}
 
 export function ShopScreen() {
   const { colors } = useTheme();
+  const motionEnabled = useMotionEnabled();
   const insets = useSafeAreaInsets();
-  const [selectedLang, setSelectedLang] = useState<LanguageCode>("en");
   const [actionError, setActionError] = useState<string | null>(null);
+  const [openStatus, setOpenStatus] = useState<ShopOpenStatus>(() =>
+    getShopOpenStatus()
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      setOpenStatus(getShopOpenStatus());
+      const interval = setInterval(() => {
+        setOpenStatus(getShopOpenStatus());
+      }, 60_000);
+      return () => clearInterval(interval);
+    }, [])
+  );
 
   const openExternal = async (url: string, fallbackMessage: string) => {
     setActionError(null);
@@ -61,6 +148,16 @@ export function ShopScreen() {
     );
   };
 
+  const handleSendSizePhoto = () => {
+    const message = encodeURIComponent(
+      `Hi ${SHOP_CONFIG.name} Vapi, I couldn't find my tyre size. I'm sending a photo of my tyre sidewall — please help check the right tyre and price.`
+    );
+    void openExternal(
+      `https://wa.me/${SHOP_CONFIG.whatsappDigits}?text=${message}`,
+      `Could not open WhatsApp. Send your tyre photo to ${SHOP_CONFIG.displayPhone}.`
+    );
+  };
+
   const handleDirections = () => {
     void openExternal(
       SHOP_CONFIG.mapUrl,
@@ -68,13 +165,41 @@ export function ShopScreen() {
     );
   };
 
-  const handleSelectLanguage = (code: LanguageCode) => {
-    setSelectedLang(code);
+  const handleRateOnGoogle = () => {
+    void openExternal(
+      SHOP_CONFIG.googleReviewUrl,
+      `Could not open Google Reviews. Search "${SHOP_CONFIG.name}, ${SHOP_CONFIG.city}" on Google.`
+    );
   };
+
+  const handleShareShop = async () => {
+    setActionError(null);
+    const shareMessage = [
+      `${SHOP_CONFIG.name} — ${SHOP_CONFIG.city}`,
+      `2-Wheeler Tyres (Bike & Scooty)`,
+      `Address: ${SHOP_CONFIG.address}`,
+      `Hours: ${SHOP_CONFIG.openingHours.monSat.daysLabel} ${SHOP_CONFIG.openingHours.monSat.rangeLabel} · ${SHOP_CONFIG.openingHours.sunday.daysLabel}: ${SHOP_CONFIG.openingHours.sunday.rangeLabel}`,
+      `Phone / WhatsApp: ${SHOP_CONFIG.displayPhone}`,
+      `Directions: ${SHOP_CONFIG.mapUrl}`,
+    ].join("\n");
+
+    try {
+      await Share.share({
+        title: `${SHOP_CONFIG.name}, ${SHOP_CONFIG.city}`,
+        message: shareMessage,
+      });
+    } catch {
+      setActionError("Could not open the share sheet right now.");
+    }
+  };
+
+  const cardEntering = motionEnabled
+    ? FadeIn.duration(motion.duration.entrance)
+    : undefined;
 
   return (
     <Screen edges={["top"]}>
-      {/* Sticky Frosted Header */}
+      {/* Sticky Header */}
       <View
         style={[
           styles.header,
@@ -196,8 +321,9 @@ export function ShopScreen() {
           </View>
         ) : null}
 
-        {/* Shop Info Card: Hours, Address, Phone */}
-        <View
+        {/* Shop Info Card: Live Open Status, Split Hours, Address, Phone */}
+        <Animated.View
+          entering={cardEntering}
           style={[
             styles.infoCard,
             {
@@ -206,6 +332,47 @@ export function ShopScreen() {
             },
           ]}
         >
+          {/* Open / Closed Status Badge */}
+          <View style={styles.statusHeaderRow}>
+            <View
+              style={[
+                styles.openBadge,
+                {
+                  backgroundColor: openStatus.isOpen
+                    ? colors.successSoft
+                    : colors.backgroundSubtle,
+                },
+              ]}
+              accessibilityRole="text"
+              accessibilityLabel={openStatus.label}
+            >
+              <View
+                style={[
+                  styles.openDot,
+                  {
+                    backgroundColor: openStatus.isOpen
+                      ? colors.success
+                      : colors.textMuted,
+                  },
+                ]}
+              />
+              <Text
+                style={[
+                  typography.caption,
+                  tabularNums,
+                  styles.openBadgeText,
+                  {
+                    color: openStatus.isOpen
+                      ? colors.success
+                      : colors.textMuted,
+                  },
+                ]}
+              >
+                {openStatus.label}
+              </Text>
+            </View>
+          </View>
+
           <View style={styles.infoRow}>
             <View
               style={[
@@ -222,10 +389,58 @@ export function ShopScreen() {
             <View style={styles.infoTextCol}>
               <Text style={[typography.caption, { color: colors.textMuted }]}>
                 Opening Hours
+                {SHOP_CONFIG.openingHours.isPlaceholder ? " (Placeholder)" : ""}
               </Text>
-              <Text style={[typography.bodyMedium, { color: colors.text }]}>
-                {SHOP_CONFIG.hours}
-              </Text>
+              <View style={styles.hoursTable}>
+                <View style={styles.hoursLine}>
+                  <Text
+                    style={[
+                      typography.bodyMedium,
+                      styles.hoursDay,
+                      { color: colors.text },
+                    ]}
+                  >
+                    {SHOP_CONFIG.openingHours.monSat.daysLabel}
+                  </Text>
+                  <Text
+                    style={[
+                      typography.bodyMedium,
+                      tabularNums,
+                      { color: colors.text },
+                    ]}
+                  >
+                    {SHOP_CONFIG.openingHours.monSat.rangeLabel}
+                  </Text>
+                </View>
+                <View style={styles.hoursLine}>
+                  <Text
+                    style={[
+                      typography.bodyMedium,
+                      styles.hoursDay,
+                      {
+                        color: SHOP_CONFIG.openingHours.sunday.isClosed
+                          ? colors.textMuted
+                          : colors.text,
+                      },
+                    ]}
+                  >
+                    {SHOP_CONFIG.openingHours.sunday.daysLabel}
+                  </Text>
+                  <Text
+                    style={[
+                      typography.bodyMedium,
+                      tabularNums,
+                      {
+                        color: SHOP_CONFIG.openingHours.sunday.isClosed
+                          ? colors.textMuted
+                          : colors.text,
+                      },
+                    ]}
+                  >
+                    {SHOP_CONFIG.openingHours.sunday.rangeLabel}
+                  </Text>
+                </View>
+              </View>
             </View>
           </View>
 
@@ -273,15 +488,22 @@ export function ShopScreen() {
               <Text style={[typography.caption, { color: colors.textMuted }]}>
                 Phone / WhatsApp
               </Text>
-              <Text style={[typography.bodyMedium, { color: colors.text }]}>
+              <Text
+                style={[
+                  typography.bodyMedium,
+                  tabularNums,
+                  { color: colors.text },
+                ]}
+              >
                 {SHOP_CONFIG.displayPhone}
               </Text>
             </View>
           </View>
-        </View>
+        </Animated.View>
 
-        {/* Language Switch (TODO stub until i18n is added) */}
-        <View
+        {/* "Can't find your size?" Photo Helper Card */}
+        <Animated.View
+          entering={cardEntering}
           style={[
             styles.infoCard,
             {
@@ -290,55 +512,84 @@ export function ShopScreen() {
             },
           ]}
         >
-          <View style={styles.langHeader}>
-            <AppIcon name="translate" size={20} color={colors.primaryText} />
-            <Text style={[typography.bodyMedium, { color: colors.text }]}>
-              Language
-            </Text>
+          <View style={styles.sizeHelperTop}>
+            <TyreSidewallIllustration />
+            <View style={styles.sizeHelperCopy}>
+              <Text style={[typography.bodyMedium, styles.cardHeading, { color: colors.text }]}>
+                Can&apos;t find your size?
+              </Text>
+              <Text
+                style={[typography.body, { color: colors.textMuted }]}
+                numberOfLines={2}
+              >
+                Snap the numbers printed on your tyre sidewall — we&apos;ll match it on WhatsApp.
+              </Text>
+            </View>
           </View>
 
-          <View style={styles.langRow}>
-            {LANGUAGE_OPTIONS.map((option) => {
-              const isSelected = selectedLang === option.code;
-              return (
-                <PressableScale
-                  key={option.code}
-                  onPress={() => handleSelectLanguage(option.code)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: isSelected }}
-                  style={[
-                    styles.langChip,
-                    {
-                      backgroundColor: isSelected
-                        ? colors.primary
-                        : colors.backgroundSubtle,
-                      borderColor: isSelected
-                        ? colors.primaryPressed
-                        : colors.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      typography.bodyMedium,
-                      styles.langLabel,
-                      {
-                        color: isSelected ? colors.onPrimary : colors.text,
-                      },
-                    ]}
-                  >
-                    {option.label}
-                  </Text>
-                </PressableScale>
-              );
-            })}
-          </View>
+          <PrimaryButton
+            label="Send a photo on WhatsApp"
+            variant="whatsapp"
+            icon="camera-outline"
+            onPress={handleSendSizePhoto}
+          />
+        </Animated.View>
 
-          {selectedLang !== "en" ? (
-            <Text style={[typography.caption, { color: colors.textMuted }]}>
-              Hindi and Gujarati translations are coming soon.
+        {/* Secondary Utility Buttons: Rate on Google & Share Shop */}
+        <View style={styles.utilityRow}>
+          <PressableScale
+            onPress={handleRateOnGoogle}
+            accessibilityRole="button"
+            accessibilityLabel="Rate SaharaTyre on Google"
+            style={[
+              styles.utilityBtn,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <AppIcon name="star-outline" size={20} color={colors.warning} />
+            <Text
+              style={[
+                typography.caption,
+                styles.utilityLabel,
+                { color: colors.text },
+              ]}
+              numberOfLines={1}
+            >
+              Rate us on Google
             </Text>
-          ) : null}
+          </PressableScale>
+
+          <PressableScale
+            onPress={() => void handleShareShop()}
+            accessibilityRole="button"
+            accessibilityLabel="Share SaharaTyre shop details"
+            style={[
+              styles.utilityBtn,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <AppIcon
+              name="share-variant-outline"
+              size={20}
+              color={colors.primaryText}
+            />
+            <Text
+              style={[
+                typography.caption,
+                styles.utilityLabel,
+                { color: colors.text },
+              ]}
+              numberOfLines={1}
+            >
+              Share shop
+            </Text>
+          </PressableScale>
         </View>
       </ScrollView>
     </Screen>
@@ -375,7 +626,6 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: screenPadding.compact,
     gap: spacing.md,
-    paddingBottom: spacing.xl,
   },
   actionsSection: {
     gap: spacing.sm + 2,
@@ -429,6 +679,26 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.md,
   },
+  statusHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  openBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: 6,
+    borderRadius: radius.full,
+  },
+  openDot: {
+    width: 8,
+    height: 8,
+    borderRadius: radius.full,
+  },
+  openBadgeText: {
+    fontWeight: "700",
+  },
   infoRow: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -443,31 +713,102 @@ const styles = StyleSheet.create({
   },
   infoTextCol: {
     flex: 1,
-    gap: 2,
+    gap: 4,
+  },
+  hoursTable: {
+    gap: 4,
+  },
+  hoursLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+  },
+  hoursDay: {
+    fontWeight: "600",
   },
   divider: {
     height: StyleSheet.hairlineWidth,
   },
-  langHeader: {
+  cardHeading: {
+    fontWeight: "700",
+    fontSize: 17,
+    lineHeight: 22,
+  },
+  sizeHelperTop: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
+    gap: spacing.md,
   },
-  langRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  langChip: {
+  sizeHelperCopy: {
     flex: 1,
-    minHeight: touchTarget.minIcon,
+    gap: 4,
+  },
+  sidewallBox: {
+    width: 92,
+    height: 92,
     borderRadius: radius.md,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: spacing.sm,
   },
-  langLabel: {
-    fontSize: 14,
+  tyreOuterRing: {
+    width: 76,
+    height: 76,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tyreSidewall: {
+    width: 64,
+    height: 64,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sizeHighlightPill: {
+    position: "absolute",
+    top: -6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: radius.full,
+    borderWidth: 1.5,
+    zIndex: 2,
+  },
+  sizeHighlightText: {
+    fontSize: 10,
+    lineHeight: 12,
+    fontWeight: "800",
+    letterSpacing: 0.2,
+  },
+  tyreRim: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  utilityRow: {
+    flexDirection: "row",
+    gap: spacing.sm + 2,
+  },
+  utilityBtn: {
+    flex: 1,
+    minHeight: touchTarget.minIcon,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    paddingHorizontal: spacing.sm + 4,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs + 2,
+  },
+  utilityLabel: {
     fontWeight: "700",
+    fontSize: 14,
   },
 });

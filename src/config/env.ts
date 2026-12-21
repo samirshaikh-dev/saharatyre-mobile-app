@@ -6,4 +6,5 @@ export const env = {
   shopAddress: process.env.EXPO_PUBLIC_SHOP_ADDRESS ?? "",
   shopHours: process.env.EXPO_PUBLIC_SHOP_HOURS ?? "",
   shopMapUrl: process.env.EXPO_PUBLIC_SHOP_MAP_URL ?? "",
+  shopReviewUrl: process.env.EXPO_PUBLIC_SHOP_REVIEW_URL ?? "",
 } as const;
