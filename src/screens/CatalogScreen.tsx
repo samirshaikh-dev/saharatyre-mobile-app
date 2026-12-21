@@ -84,7 +84,9 @@ export function CatalogScreen() {
   const [bagBarHeight, setBagBarHeight] = useState(0);
 
   // Auto-select the customer's last picked vehicle on open (Last Vehicle Memory)
-  const activeFilter: VehicleFilter = selectedFilter ?? lastPickFilter ?? "all";
+  const rawFilter = selectedFilter ?? lastPickFilter;
+  const activeFilter: VehicleFilter =
+    rawFilter === "bike" || rawFilter === "scooty" ? rawFilter : "bike";
 
   const searchFilteredTyres = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -114,12 +116,11 @@ export function CatalogScreen() {
     return { all: searchFilteredTyres.length, bike, scooty };
   }, [searchFilteredTyres]);
 
-  const filteredTyres = useMemo(() => {
-    if (activeFilter === "all") return searchFilteredTyres;
-    return searchFilteredTyres.filter(
-      (tyre) => tyre.vehicleType === activeFilter
-    );
-  }, [searchFilteredTyres, activeFilter]);
+  const filteredTyres = useMemo(
+    () =>
+      searchFilteredTyres.filter((tyre) => tyre.vehicleType === activeFilter),
+    [searchFilteredTyres, activeFilter]
+  );
 
   const handleSelectFilter = useCallback(
     (filter: VehicleFilter) => {

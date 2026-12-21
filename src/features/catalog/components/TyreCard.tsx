@@ -27,6 +27,35 @@ interface TyreCardProps {
   onDecrement: (tyreId: string) => void;
 }
 
+function formatFitmentLine(
+  popularFitment: string,
+  vehicleType: Tyre["vehicleType"]
+): { hasPrefix: boolean; text: string } {
+  const models = popularFitment
+    .split(/[·,]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  if (models.length > 5) {
+    return {
+      hasPrefix: false,
+      text: vehicleType === "scooty" ? "Fits many scooters" : "Fits many bikes",
+    };
+  }
+
+  if (models.length > 2) {
+    return {
+      hasPrefix: true,
+      text: `${models[0]} · ${models[1]} +${models.length - 2}`,
+    };
+  }
+
+  return {
+    hasPrefix: true,
+    text: models.join(" · "),
+  };
+}
+
 function TyreCardComponent({
   tyre,
   quantity,
@@ -43,6 +72,9 @@ function TyreCardComponent({
     savings > 0
       ? `Save ${formatINR(savings)}`
       : tyre.offerText?.trim() || null;
+  const fitment = tyre.popularFitment
+    ? formatFitmentLine(tyre.popularFitment, tyre.vehicleType)
+    : null;
 
   const handleAddPress = () => {
     if (!isAvailable) return;
@@ -64,7 +96,7 @@ function TyreCardComponent({
         },
       ]}
     >
-      {/* Left: 108x108 square photo with corner stock dot */}
+      {/* Left: 108x108 square photo */}
       <PressableScale
         onPress={() => onPressDetails(tyre)}
         disabled={!isAvailable}
@@ -84,36 +116,6 @@ function TyreCardComponent({
             <AppIcon name="tire" size={48} color={colors.text} />
           </View>
         )}
-
-        <View
-          style={[
-            styles.stockCornerPill,
-            {
-              backgroundColor: isAvailable
-                ? colors.stockReadyBg
-                : colors.stockOutBg,
-            },
-          ]}
-        >
-          {isAvailable ? (
-            <View
-              style={[
-                styles.stockDot,
-                { backgroundColor: colors.stockReadyDot },
-              ]}
-            />
-          ) : null}
-          <Text
-            style={[
-              styles.stockCornerText,
-              {
-                color: isAvailable ? colors.onStockReady : colors.onStockOut,
-              },
-            ]}
-          >
-            {isAvailable ? "Ready" : "Out"}
-          </Text>
-        </View>
       </PressableScale>
 
       {/* Right: Size -> Brand & Model -> Fits -> Price + MRP/Save + Add/Stepper */}
@@ -125,40 +127,41 @@ function TyreCardComponent({
           accessibilityLabel={`Specs for ${tyre.size} ${tyre.brand} ${tyre.model}`}
           style={styles.infoBlock}
         >
-          <View style={styles.headlineRow}>
-            <Text style={[typography.sizeHeadline, styles.sizeText, { color: colors.text }]}>
-              {tyre.size}
-            </Text>
-            {tyre.condition === "used" ? (
-              <View
-                style={[styles.usedBadge, { backgroundColor: colors.usedBg }]}
-              >
-                <Text style={[styles.usedBadgeText, { color: colors.onUsed }]}>
-                  Used
-                </Text>
-              </View>
-            ) : null}
-          </View>
+          <Text
+            style={[
+              typography.sizeHeadline,
+              styles.sizeText,
+              { color: colors.text },
+            ]}
+          >
+            {tyre.size}
+          </Text>
 
           <Text
             style={[styles.brandModel, { color: colors.text }]}
             numberOfLines={1}
+            maxFontSizeMultiplier={1.25}
           >
             {tyre.brand} {tyre.model}
           </Text>
 
-          {tyre.popularFitment ? (
+          {fitment ? (
             <Text
               style={[styles.fitsLine, { color: colors.textSecondary }]}
-              numberOfLines={2}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              maxFontSizeMultiplier={1.25}
             >
-              <Text style={styles.fitsLabel}>Fits: </Text>
-              {tyre.popularFitment}
+              {fitment.hasPrefix ? (
+                <Text style={styles.fitsLabel}>Fits: </Text>
+              ) : null}
+              {fitment.text}
             </Text>
           ) : (
             <Text
               style={[styles.fitsLine, { color: colors.textSecondary }]}
-              numberOfLines={2}
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.25}
             >
               {tyre.tubeless ? "Tubeless" : "Tube-Type"}
             </Text>
@@ -366,28 +369,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  stockCornerPill: {
-    position: "absolute",
-    top: 6,
-    left: 6,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: radius.full,
-  },
-  stockDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  stockCornerText: {
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: "700",
-    letterSpacing: 0.1,
-  },
   rightCol: {
     flex: 1,
     justifyContent: "space-between",
@@ -396,25 +377,8 @@ const styles = StyleSheet.create({
   infoBlock: {
     gap: 2,
   },
-  headlineRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    flexWrap: "wrap",
-    gap: 6,
-  },
   sizeText: {
     flexShrink: 1,
-  },
-  usedBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: radius.sm - 2,
-  },
-  usedBadgeText: {
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: "700",
   },
   brandModel: {
     fontSize: 14,
@@ -424,11 +388,11 @@ const styles = StyleSheet.create({
   fitsLine: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "500",
+    fontWeight: "400",
     marginTop: 1,
   },
   fitsLabel: {
-    fontWeight: "700",
+    fontWeight: "600",
   },
   bottomRow: {
     flexDirection: "row",

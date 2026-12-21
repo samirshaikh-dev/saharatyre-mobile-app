@@ -62,11 +62,10 @@ export function CatalogHeader({
 
   const vehicleOptions = useMemo<readonly SegmentedToggleOption<VehicleFilter>[]>(
     () => [
-      { value: "all", label: "All", icon: "tire", count: counts.all },
       { value: "bike", label: "Bike", icon: "motorbike", count: counts.bike },
       { value: "scooty", label: "Scooty", icon: "moped", count: counts.scooty },
     ],
-    [counts.all, counts.bike, counts.scooty]
+    [counts.bike, counts.scooty]
   );
 
   const searchBarBorderStyle = useAnimatedStyle(() => ({
