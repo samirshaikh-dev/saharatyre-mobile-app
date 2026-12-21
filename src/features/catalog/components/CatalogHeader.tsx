@@ -1,4 +1,3 @@
-import { Image } from "expo-image";
 import { useMemo } from "react";
 import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, {
@@ -8,15 +7,15 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import logoSource from "@/assets/images/logo.png";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { BrandHeader } from "@/components/ui/BrandHeader";
 import { PressableScale } from "@/components/ui/PressableScale";
 import {
   SegmentedToggle,
   type SegmentedToggleOption,
 } from "@/components/ui/SegmentedToggle";
 import { useMotionEnabled, useTheme } from "@/hooks";
-import { motion, radius, screenPadding, spacing, typography } from "@/theme";
+import { motion, radius, screenPadding, spacing } from "@/theme";
 import type { VehicleFilter } from "@/types/tyre";
 
 interface CatalogHeaderProps {
@@ -86,129 +85,99 @@ export function CatalogHeader({
         },
       ]}
     >
-      {/* Brand Row */}
-      <View style={styles.brandRow}>
-        <View style={styles.brandLeft}>
-          <View
-            style={[
-              styles.brandBadge,
-              { backgroundColor: colors.logoBackdrop, borderColor: colors.border },
-            ]}
-          >
-            <Image
-              source={logoSource}
-              style={styles.brandLogo}
-              contentFit="contain"
-              accessibilityLabel="SaharaTyre logo"
-            />
-          </View>
-          <View style={styles.brandTextWrap}>
-            <Text
-              style={[
-                typography.title,
-                styles.brandName,
-                { color: colors.text },
-              ]}
-              numberOfLines={1}
-            >
-              SaharaTyre
-            </Text>
-            <Text
-              style={[typography.caption, { color: colors.textMuted }]}
-              numberOfLines={1}
-            >
-              Vapi
-            </Text>
-          </View>
-        </View>
+      {/* Shared Brand Header */}
+      <BrandHeader
+        showBottomBorder={false}
+        rightSlot={
+          freshnessLabel ? (
+            <View style={styles.freshnessWrap}>
+              <AppIcon
+                name="clock-outline"
+                size={13}
+                color={colors.textSecondary}
+              />
+              <Text
+                style={[styles.freshnessText, { color: colors.textSecondary }]}
+                numberOfLines={1}
+              >
+                {freshnessLabel}
+              </Text>
+            </View>
+          ) : null
+        }
+      />
 
-        {freshnessLabel ? (
-          <View style={styles.freshnessWrap}>
-            <AppIcon name="clock-outline" size={13} color={colors.textMuted} />
-            <Text
-              style={[styles.freshnessText, { color: colors.textMuted }]}
-              numberOfLines={1}
-            >
-              {freshnessLabel}
-            </Text>
-          </View>
-        ) : null}
-      </View>
-
-      {/* Full Search Bar with Embedded Mic */}
-      <Animated.View
-        style={[
-          styles.searchBar,
-          { backgroundColor: colors.surface },
-          searchBarAnimStyle,
-        ]}
-      >
-        <AppIcon name="magnify" size={20} color={colors.textMuted} />
-        <TextInput
-          value={searchQuery}
-          onChangeText={onChangeSearchQuery}
-          onFocus={handleFocus}
-          onBlur={handleBlur}
-          placeholder="Search size or brand"
-          placeholderTextColor={colors.textMuted}
-          returnKeyType="search"
-          autoCorrect={false}
-          autoCapitalize="none"
-          accessibilityLabel="Search tyre size, brand, or vehicle model"
-          style={[styles.searchInput, { color: colors.text }]}
-        />
-        {searchQuery.length > 0 ? (
-          <PressableScale
-            onPress={() => onChangeSearchQuery("")}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Clear search"
-            style={styles.clearBtn}
-          >
-            <AppIcon name="close-circle" size={18} color={colors.textMuted} />
-          </PressableScale>
-        ) : null}
-        <PressableScale
-          onPress={onPressVoiceSearch}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel="Voice search tyre size or brand"
+      {/* Search Bar & Sticky Segmented Vehicle Toggle */}
+      <View style={styles.controlsWrap}>
+        <Animated.View
           style={[
-            styles.micButton,
-            {
-              backgroundColor: isVoiceActive
-                ? colors.accentSoft
-                : colors.backgroundSubtle,
-              borderColor: isVoiceActive ? colors.primary : colors.border,
-              shadowColor: colors.neumorphicShadow,
-            },
+            styles.searchBar,
+            { backgroundColor: colors.surface },
+            searchBarAnimStyle,
           ]}
         >
-          <AppIcon
-            name="microphone-outline"
-            size={20}
-            color={colors.primaryText}
+          <AppIcon name="magnify" size={20} color={colors.textMuted} />
+          <TextInput
+            value={searchQuery}
+            onChangeText={onChangeSearchQuery}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
+            placeholder="Search size or brand"
+            placeholderTextColor={colors.textMuted}
+            returnKeyType="search"
+            autoCorrect={false}
+            autoCapitalize="none"
+            accessibilityLabel="Search tyre size, brand, or vehicle model"
+            style={[styles.searchInput, { color: colors.text }]}
           />
-        </PressableScale>
-      </Animated.View>
+          {searchQuery.length > 0 ? (
+            <PressableScale
+              onPress={() => onChangeSearchQuery("")}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              style={styles.clearBtn}
+            >
+              <AppIcon name="close-circle" size={18} color={colors.textMuted} />
+            </PressableScale>
+          ) : null}
+          <PressableScale
+            onPress={onPressVoiceSearch}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Voice search tyre size or brand"
+            style={[
+              styles.micButton,
+              {
+                backgroundColor: isVoiceActive
+                  ? colors.accentSoft
+                  : colors.backgroundSubtle,
+                borderColor: isVoiceActive ? colors.primary : colors.border,
+                shadowColor: colors.neumorphicShadow,
+              },
+            ]}
+          >
+            <AppIcon
+              name="microphone-outline"
+              size={20}
+              color={colors.primaryText}
+            />
+          </PressableScale>
+        </Animated.View>
 
-      {/* Sticky Segmented Vehicle Toggle */}
-      <SegmentedToggle
-        options={vehicleOptions}
-        value={activeFilter}
-        onChange={onSelectFilter}
-      />
+        <SegmentedToggle
+          options={vehicleOptions}
+          value={activeFilter}
+          onChange={onSelectFilter}
+        />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrapper: {
-    paddingHorizontal: screenPadding.compact,
-    paddingTop: spacing.xs + 2,
-    paddingBottom: spacing.sm + 2,
-    gap: spacing.sm + 2,
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     zIndex: 10,
     ...Platform.select({
       web: {
@@ -216,38 +185,10 @@ const styles = StyleSheet.create({
       },
     }),
   },
-  brandRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-  },
-  brandLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    flexShrink: 1,
-  },
-  brandBadge: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md - 4,
-    borderWidth: 1,
-    overflow: "hidden",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 3,
-  },
-  brandLogo: {
-    width: "100%",
-    height: "100%",
-  },
-  brandTextWrap: {
-    flexShrink: 1,
-  },
-  brandName: {
-    fontSize: 19,
-    lineHeight: 22,
+  controlsWrap: {
+    paddingHorizontal: screenPadding.compact,
+    paddingBottom: spacing.sm + 2,
+    gap: spacing.sm + 2,
   },
   freshnessWrap: {
     flexDirection: "row",
@@ -255,7 +196,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   freshnessText: {
-    fontSize: 12,
+    fontSize: 13,
     lineHeight: 16,
     fontWeight: "600",
   },

@@ -1,4 +1,5 @@
 export { AppIcon, type AppIconName } from "./ui/AppIcon";
+export { BrandHeader } from "./ui/BrandHeader";
 export {
   PressableScale,
   type PressableScaleProps,

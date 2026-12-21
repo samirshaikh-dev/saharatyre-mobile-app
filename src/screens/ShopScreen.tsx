@@ -1,7 +1,6 @@
-import { Image } from "expo-image";
 import * as Linking from "expo-linking";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   Platform,
   ScrollView,
@@ -12,8 +11,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import logoSource from "@/assets/images/logo.png";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { BrandHeader } from "@/components/ui/BrandHeader";
 import { PressableScale } from "@/components/ui/PressableScale";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
@@ -32,6 +31,46 @@ import {
   touchTarget,
   typography,
 } from "@/theme";
+
+interface FormattedAddressLines {
+  line1: string;
+  landmarkLine: string | null;
+  line3: string | null;
+}
+
+/**
+ * Splits a comma-separated shop address into 3 scannable lines,
+ * isolating the landmark segment (e.g. "Char Rasta, near CNG Pump") for bold emphasis.
+ */
+function formatAddressLines(address: string): FormattedAddressLines {
+  const parts = address
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  if (parts.length < 5) {
+    return { line1: address, landmarkLine: null, line3: null };
+  }
+
+  const landmarkIndex = parts.findIndex((part) =>
+    /\b(near|opp|opposite|behind|beside|next to)\b/i.test(part)
+  );
+
+  if (landmarkIndex >= 1 && landmarkIndex < parts.length - 1) {
+    const landmarkStart = Math.max(1, landmarkIndex - 1);
+    const line1 = parts.slice(0, landmarkStart).join(", ");
+    const landmarkLine = parts.slice(landmarkStart, landmarkIndex + 1).join(", ");
+    const line3 = parts.slice(landmarkIndex + 1).join(", ");
+    return { line1, landmarkLine, line3 };
+  }
+
+  const third = Math.ceil(parts.length / 3);
+  return {
+    line1: parts.slice(0, third).join(", "),
+    landmarkLine: parts.slice(third, third * 2).join(", "),
+    line3: parts.slice(third * 2).join(", ") || null,
+  };
+}
 
 function TyreSidewallIllustration() {
   const { colors } = useTheme();
@@ -109,6 +148,11 @@ export function ShopScreen() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [openStatus, setOpenStatus] = useState<ShopOpenStatus>(() =>
     getShopOpenStatus()
+  );
+
+  const addressLines = useMemo(
+    () => formatAddressLines(SHOP_CONFIG.address),
+    []
   );
 
   useFocusEffect(
@@ -194,43 +238,8 @@ export function ShopScreen() {
 
   return (
     <Screen edges={["top"]}>
-      {/* Sticky Header */}
-      <View
-        style={[
-          styles.header,
-          {
-            backgroundColor: colors.surfaceScrim,
-            borderBottomColor: colors.border,
-          },
-        ]}
-      >
-        <View style={styles.brandRow}>
-          <View
-            style={[
-              styles.logoBox,
-              {
-                backgroundColor: colors.logoBackdrop,
-                borderColor: colors.border,
-              },
-            ]}
-          >
-            <Image
-              source={logoSource}
-              style={styles.logo}
-              contentFit="contain"
-              accessibilityLabel="SaharaTyre logo"
-            />
-          </View>
-          <View style={styles.brandTextWrap}>
-            <Text style={[typography.title, { color: colors.text }]}>
-              {SHOP_CONFIG.name}
-            </Text>
-            <Text style={[typography.caption, { color: colors.textMuted }]}>
-              {SHOP_CONFIG.city}
-            </Text>
-          </View>
-        </View>
-      </View>
+      {/* Shared Brand Header */}
+      <BrandHeader />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -254,14 +263,41 @@ export function ShopScreen() {
           />
 
           <View style={styles.secondaryActionRow}>
-            <View style={styles.halfBtn}>
-              <PrimaryButton
-                label="Call"
-                variant="primary"
-                icon="phone"
-                onPress={handleCall}
-              />
-            </View>
+            <PressableScale
+              onPress={handleCall}
+              accessibilityRole="button"
+              accessibilityLabel={`Call ${SHOP_CONFIG.name} at ${SHOP_CONFIG.displayPhone}`}
+              style={[
+                styles.callBtn,
+                {
+                  backgroundColor: colors.primary,
+                },
+              ]}
+            >
+              <AppIcon name="phone" size={20} color={colors.onPrimary} />
+              <View style={styles.callTextCol}>
+                <Text
+                  style={[
+                    typography.bodyMedium,
+                    styles.callLabel,
+                    { color: colors.onPrimary },
+                  ]}
+                  numberOfLines={1}
+                >
+                  Call
+                </Text>
+                <Text
+                  style={[
+                    styles.callSubtext,
+                    tabularNums,
+                    { color: colors.onPrimary },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {SHOP_CONFIG.displayPhone}
+                </Text>
+              </View>
+            </PressableScale>
 
             <PressableScale
               onPress={handleDirections}
@@ -321,7 +357,64 @@ export function ShopScreen() {
           </View>
         ) : null}
 
-        {/* Shop Info Card: Live Open Status, Split Hours, Address, Phone */}
+        {/* "Can't find your size?" Photo Helper Card */}
+        <View
+          style={[
+            styles.infoCard,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+            },
+          ]}
+        >
+          <View style={styles.sizeHelperTop}>
+            <TyreSidewallIllustration />
+            <View style={styles.sizeHelperCopy}>
+              <Text
+                style={[
+                  typography.bodyMedium,
+                  styles.cardHeading,
+                  { color: colors.text },
+                ]}
+              >
+                Can&apos;t find your size?
+              </Text>
+              <Text
+                style={[typography.body, { color: colors.textSecondary }]}
+                numberOfLines={2}
+              >
+                Snap the numbers printed on your tyre sidewall — we&apos;ll
+                match it on WhatsApp.
+              </Text>
+            </View>
+          </View>
+
+          <PressableScale
+            onPress={handleSendSizePhoto}
+            accessibilityRole="button"
+            accessibilityLabel="Send a photo on WhatsApp to check tyre size"
+            style={[
+              styles.outlinedWhatsappBtn,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.whatsapp,
+              },
+            ]}
+          >
+            <AppIcon name="camera-outline" size={22} color={colors.whatsapp} />
+            <Text
+              style={[
+                typography.bodyMedium,
+                styles.outlinedWhatsappLabel,
+                { color: colors.whatsapp },
+              ]}
+            >
+              Send a photo on WhatsApp
+            </Text>
+          </PressableScale>
+        </View>
+
+        {/* Shop Info Card: Live Open Status, Split Hours, 3-Line Address */}
         <View
           style={[
             styles.infoCard,
@@ -351,7 +444,7 @@ export function ShopScreen() {
                   {
                     backgroundColor: openStatus.isOpen
                       ? colors.success
-                      : colors.textMuted,
+                      : colors.textSecondary,
                   },
                 ]}
               />
@@ -363,7 +456,7 @@ export function ShopScreen() {
                   {
                     color: openStatus.isOpen
                       ? colors.success
-                      : colors.textMuted,
+                      : colors.textSecondary,
                   },
                 ]}
               >
@@ -386,7 +479,9 @@ export function ShopScreen() {
               />
             </View>
             <View style={styles.infoTextCol}>
-              <Text style={[typography.caption, { color: colors.textMuted }]}>
+              <Text
+                style={[styles.sectionLabel, { color: colors.textSecondary }]}
+              >
                 Opening Hours
                 {SHOP_CONFIG.openingHours.isPlaceholder ? " (Placeholder)" : ""}
               </Text>
@@ -459,78 +554,34 @@ export function ShopScreen() {
               />
             </View>
             <View style={styles.infoTextCol}>
-              <Text style={[typography.caption, { color: colors.textMuted }]}>
+              <Text
+                style={[styles.sectionLabel, { color: colors.textSecondary }]}
+              >
                 Shop Address
               </Text>
-              <Text style={[typography.bodyMedium, { color: colors.text }]}>
-                {SHOP_CONFIG.address}
-              </Text>
+              <View style={styles.addressLines}>
+                <Text style={[typography.body, { color: colors.text }]}>
+                  {addressLines.line1}
+                </Text>
+                {addressLines.landmarkLine ? (
+                  <Text
+                    style={[
+                      typography.bodyMedium,
+                      styles.landmarkLine,
+                      { color: colors.text },
+                    ]}
+                  >
+                    {addressLines.landmarkLine}
+                  </Text>
+                ) : null}
+                {addressLines.line3 ? (
+                  <Text style={[typography.body, { color: colors.text }]}>
+                    {addressLines.line3}
+                  </Text>
+                ) : null}
+              </View>
             </View>
           </View>
-
-          <View style={[styles.divider, { backgroundColor: colors.border }]} />
-
-          <View style={styles.infoRow}>
-            <View
-              style={[
-                styles.infoIconBox,
-                { backgroundColor: colors.accentSoft },
-              ]}
-            >
-              <AppIcon
-                name="phone-outline"
-                size={22}
-                color={colors.primaryText}
-              />
-            </View>
-            <View style={styles.infoTextCol}>
-              <Text style={[typography.caption, { color: colors.textMuted }]}>
-                Phone / WhatsApp
-              </Text>
-              <Text
-                style={[
-                  typography.bodyMedium,
-                  tabularNums,
-                  { color: colors.text },
-                ]}
-              >
-                {SHOP_CONFIG.displayPhone}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* "Can't find your size?" Photo Helper Card */}
-        <View
-          style={[
-            styles.infoCard,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-            },
-          ]}
-        >
-          <View style={styles.sizeHelperTop}>
-            <TyreSidewallIllustration />
-            <View style={styles.sizeHelperCopy}>
-              <Text style={[typography.bodyMedium, styles.cardHeading, { color: colors.text }]}>
-                Can&apos;t find your size?
-              </Text>
-              <Text
-                style={[typography.body, { color: colors.textMuted }]}
-                numberOfLines={2}
-              >
-                Snap the numbers printed on your tyre sidewall — we&apos;ll match it on WhatsApp.
-              </Text>
-            </View>
-          </View>
-
-          <PrimaryButton
-            label="Send a photo on WhatsApp"
-            variant="whatsapp"
-            icon="camera-outline"
-            onPress={handleSendSizePhoto}
-          />
         </View>
 
         {/* Secondary Utility Buttons: Rate on Google & Share Shop */}
@@ -595,32 +646,6 @@ export function ShopScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    paddingHorizontal: screenPadding.compact,
-    paddingVertical: spacing.sm + 4,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  brandRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm + 2,
-  },
-  logoBox: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md - 4,
-    borderWidth: 1,
-    padding: 4,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logo: {
-    width: "100%",
-    height: "100%",
-  },
-  brandTextWrap: {
-    flex: 1,
-  },
   scrollContent: {
     padding: screenPadding.compact,
     gap: spacing.md,
@@ -632,8 +657,30 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: spacing.sm + 2,
   },
-  halfBtn: {
+  callBtn: {
     flex: 1,
+    minHeight: touchTarget.primaryCtaHeight,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: spacing.xs + 2,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+  },
+  callTextCol: {
+    alignItems: "flex-start",
+    flexShrink: 1,
+  },
+  callLabel: {
+    fontWeight: "700",
+    lineHeight: 19,
+  },
+  callSubtext: {
+    fontSize: 12,
+    lineHeight: 15,
+    fontWeight: "600",
+    opacity: 0.92,
   },
   directionsBtn: {
     flex: 1,
@@ -713,6 +760,12 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 4,
   },
+  sectionLabel: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "600",
+    letterSpacing: 0.1,
+  },
   hoursTable: {
     gap: 4,
   },
@@ -724,6 +777,12 @@ const styles = StyleSheet.create({
   },
   hoursDay: {
     fontWeight: "600",
+  },
+  addressLines: {
+    gap: 2,
+  },
+  landmarkLine: {
+    fontWeight: "700",
   },
   divider: {
     height: StyleSheet.hairlineWidth,
@@ -741,6 +800,19 @@ const styles = StyleSheet.create({
   sizeHelperCopy: {
     flex: 1,
     gap: 4,
+  },
+  outlinedWhatsappBtn: {
+    minHeight: touchTarget.primaryCtaHeight,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    paddingHorizontal: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+  },
+  outlinedWhatsappLabel: {
+    fontWeight: "700",
   },
   sidewallBox: {
     width: 92,
