@@ -23,6 +23,7 @@ interface ShopConfigContextValue {
   shopConfig: ShopConfig;
   cachedAt: string | null;
   loading: boolean;
+  error: string | null;
   refreshShopConfig: () => Promise<void>;
 }
 
@@ -33,6 +34,7 @@ export function ShopConfigProvider({ children }: PropsWithChildren) {
     useState<ShopConfig>(DEFAULT_SHOP_CONFIG);
   const [cachedAt, setCachedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const cachedAtRef = useRef<string | null>(null);
   const appStateRef = useRef<string>(AppState.currentState ?? "active");
 
@@ -40,6 +42,7 @@ export function ShopConfigProvider({ children }: PropsWithChildren) {
     const result = await fetchShopConfig();
     setShopConfig(result.config);
     setCachedAt(result.cachedAt);
+    setError(result.error ?? null);
     cachedAtRef.current = result.cachedAt;
   }, []);
 
@@ -60,6 +63,7 @@ export function ShopConfigProvider({ children }: PropsWithChildren) {
         if (!active) return;
         setShopConfig(fresh.config);
         setCachedAt(fresh.cachedAt);
+        setError(fresh.error ?? null);
         cachedAtRef.current = fresh.cachedAt;
       } finally {
         if (active) setLoading(false);
@@ -100,9 +104,10 @@ export function ShopConfigProvider({ children }: PropsWithChildren) {
       shopConfig,
       cachedAt,
       loading,
+      error,
       refreshShopConfig,
     }),
-    [shopConfig, cachedAt, loading, refreshShopConfig]
+    [shopConfig, cachedAt, loading, error, refreshShopConfig]
   );
 
   return (
@@ -119,6 +124,7 @@ export function useShopConfig(): ShopConfigContextValue {
       shopConfig: DEFAULT_SHOP_CONFIG,
       cachedAt: null,
       loading: false,
+      error: null,
       refreshShopConfig: async () => {},
     };
   }

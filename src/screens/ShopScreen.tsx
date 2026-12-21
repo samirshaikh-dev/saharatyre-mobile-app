@@ -148,7 +148,12 @@ function TyreSidewallIllustration() {
 
 export function ShopScreen() {
   const { colors } = useTheme();
-  const { shopConfig, loading: shopConfigLoading } = useShopConfig();
+  const {
+    shopConfig,
+    loading: shopConfigLoading,
+    error: shopConfigError,
+    refreshShopConfig,
+  } = useShopConfig();
   const shimmerStyle = useSkeletonShimmer();
   const insets = useSafeAreaInsets();
   const scrollTabBar = useOptionalScrollTabBar();
@@ -368,6 +373,48 @@ export function ShopScreen() {
             </PressableScale>
           </View>
         </View>
+
+        {shopConfigError ? (
+          <View
+            style={[
+              styles.noticeBox,
+              {
+                backgroundColor: colors.accentSoft,
+                borderColor: colors.warning,
+              },
+            ]}
+          >
+            <AppIcon
+              name="wifi-off"
+              size={18}
+              color={colors.warning}
+            />
+            <Text
+              style={[
+                typography.caption,
+                styles.errorText,
+                { color: colors.text },
+              ]}
+            >
+              {shopConfigError}
+            </Text>
+            <PressableScale
+              onPress={() => void refreshShopConfig()}
+              accessibilityRole="button"
+              accessibilityLabel="Retry loading shop details"
+              hitSlop={8}
+            >
+              <Text
+                style={[
+                  typography.caption,
+                  { color: colors.primaryText, fontWeight: "700" },
+                ]}
+              >
+                Retry
+              </Text>
+            </PressableScale>
+          </View>
+        ) : null}
 
         {actionError ? (
           <View
@@ -764,6 +811,15 @@ const styles = StyleSheet.create({
   },
   directionsLabel: {
     fontWeight: "700",
+  },
+  noticeBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 4,
+    borderRadius: radius.md,
+    borderWidth: 1,
   },
   errorBox: {
     flexDirection: "row",

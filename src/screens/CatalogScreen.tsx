@@ -221,17 +221,41 @@ export function CatalogScreen() {
             loading || (refreshing && tyres.length === 0) ? (
               <TyreCardSkeletonList count={5} />
             ) : error && tyres.length === 0 ? (
-              <View style={styles.emptyWrap}>
-                <AppIcon
-                  name="wifi-off"
-                  size={42}
-                  color={colors.textMuted}
-                />
+              <View
+                style={[
+                  styles.stateCard,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.stateIconCircle,
+                    { backgroundColor: colors.dangerSoft },
+                  ]}
+                >
+                  <AppIcon
+                    name="wifi-off"
+                    size={28}
+                    color={colors.danger}
+                  />
+                </View>
                 <Text
                   style={[
-                    typography.bodyMedium,
-                    styles.emptyTitle,
+                    typography.title,
+                    styles.stateTitle,
                     { color: colors.text },
+                  ]}
+                >
+                  Couldn&apos;t load tyres
+                </Text>
+                <Text
+                  style={[
+                    typography.body,
+                    styles.stateSubtitle,
+                    { color: colors.textSecondary },
                   ]}
                 >
                   {error}
@@ -239,18 +263,17 @@ export function CatalogScreen() {
                 <PressableScale
                   onPress={() => void refresh()}
                   accessibilityRole="button"
+                  accessibilityLabel="Try loading tyres again"
                   style={[
-                    styles.clearSearchBtn,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                    },
+                    styles.stateActionBtn,
+                    { backgroundColor: colors.primary },
                   ]}
                 >
+                  <AppIcon name="refresh" size={18} color={colors.onPrimary} />
                   <Text
                     style={[
-                      typography.caption,
-                      { color: colors.primaryText, fontWeight: "700" },
+                      typography.bodyMedium,
+                      { color: colors.onPrimary, fontWeight: "700" },
                     ]}
                   >
                     Try again
@@ -258,12 +281,50 @@ export function CatalogScreen() {
                 </PressableScale>
               </View>
             ) : (
-              <View style={styles.emptyWrap}>
-                <AppIcon name="tire" size={42} color={colors.textMuted} />
-                <Text style={[typography.bodyMedium, { color: colors.text }]}>
+              <View
+                style={[
+                  styles.stateCard,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.stateIconCircle,
+                    { backgroundColor: colors.backgroundSubtle },
+                  ]}
+                >
+                  <AppIcon
+                    name={searchQuery.trim() ? "magnify" : "tire"}
+                    size={28}
+                    color={colors.textMuted}
+                  />
+                </View>
+                <Text
+                  style={[
+                    typography.title,
+                    styles.stateTitle,
+                    { color: colors.text },
+                  ]}
+                >
                   {searchQuery.trim()
-                    ? `No tyres matching "${searchQuery.trim()}"`
-                    : "No tyres in this filter yet"}
+                    ? "No matching tyres"
+                    : "No data available"}
+                </Text>
+                <Text
+                  style={[
+                    typography.body,
+                    styles.stateSubtitle,
+                    { color: colors.textSecondary },
+                  ]}
+                >
+                  {searchQuery.trim()
+                    ? `We couldn't find any tyres for "${searchQuery.trim()}". Try another size or brand.`
+                    : tyres.length === 0
+                      ? "No tyres are listed right now. Pull down to refresh or check back soon."
+                      : `No ${activeFilter === "bike" ? "Bike" : "Scooty"} tyres available right now.`}
                 </Text>
                 {searchQuery.trim() ? (
                   <PressableScale
@@ -272,21 +333,48 @@ export function CatalogScreen() {
                     style={[
                       styles.clearSearchBtn,
                       {
-                        backgroundColor: colors.surface,
+                        backgroundColor: colors.backgroundSubtle,
                         borderColor: colors.border,
                       },
                     ]}
                   >
                     <Text
                       style={[
-                        typography.caption,
+                        typography.bodyMedium,
                         { color: colors.primaryText, fontWeight: "700" },
                       ]}
                     >
                       Clear search
                     </Text>
                   </PressableScale>
-                ) : null}
+                ) : (
+                  <PressableScale
+                    onPress={() => void refresh()}
+                    accessibilityRole="button"
+                    accessibilityLabel="Refresh tyres"
+                    style={[
+                      styles.clearSearchBtn,
+                      {
+                        backgroundColor: colors.backgroundSubtle,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                  >
+                    <AppIcon
+                      name="refresh"
+                      size={18}
+                      color={colors.primaryText}
+                    />
+                    <Text
+                      style={[
+                        typography.bodyMedium,
+                        { color: colors.primaryText, fontWeight: "700" },
+                      ]}
+                    >
+                      Refresh
+                    </Text>
+                  </PressableScale>
+                )}
               </View>
             )
           }
@@ -341,21 +429,49 @@ const styles = StyleSheet.create({
   separator: {
     height: spacing.sm + 2,
   },
-  emptyWrap: {
+  stateCard: {
+    marginTop: spacing.lg,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: spacing.xxl,
+    paddingVertical: spacing.xl,
     paddingHorizontal: spacing.lg,
+    borderRadius: radius.md,
+    borderWidth: 1,
     gap: spacing.sm,
   },
-  emptyTitle: {
+  stateIconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: spacing.xs,
+  },
+  stateTitle: {
     textAlign: "center",
   },
+  stateSubtitle: {
+    textAlign: "center",
+  },
+  stateActionBtn: {
+    marginTop: spacing.sm,
+    minHeight: 48,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.full,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs + 2,
+  },
   clearSearchBtn: {
-    marginTop: spacing.xs,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    marginTop: spacing.sm,
+    minHeight: 48,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.full,
     borderWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs + 2,
   },
 });

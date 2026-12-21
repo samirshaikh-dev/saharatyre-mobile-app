@@ -15,7 +15,7 @@ import type {
   VehicleFilter,
 } from "@/types/tyre";
 
-const TYRES_CACHE_KEY = "saharatyre:v1:tyres_cache";
+const TYRES_CACHE_KEY = "saharatyre:v2:tyres_cache";
 const LAST_PICK_FILTER_KEY = "saharatyre:v1:last_pick_filter";
 const INQUIRY_STATE_KEY = "saharatyre:v1:inquiry_state";
 const CUSTOMER_DETAILS_KEY = "saharatyre:v1:customer_details";
@@ -251,9 +251,7 @@ export async function fetchTyres(): Promise<FetchTyresResult> {
     tyres: [],
     source: "empty",
     cachedAt: null,
-    error: hasApiBaseUrl()
-      ? "Could not reach the SaharaTyre catalog. Check your connection and try again."
-      : "Catalog API is not configured yet (EXPO_PUBLIC_API_URL).",
+    error: "We couldn't load tyres right now. Please check your internet connection and try again.",
   };
 }
 

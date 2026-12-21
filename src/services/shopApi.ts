@@ -22,6 +22,7 @@ export interface FetchShopConfigResult {
   config: ShopConfig;
   source: "api" | "cache" | "default";
   cachedAt: string | null;
+  error?: string | null;
 }
 
 function sanitizeHoursBlock(
@@ -263,7 +264,7 @@ export async function fetchShopConfig(): Promise<FetchShopConfigResult> {
           cached.config,
           response.etag ?? cached.etag
         );
-        return { config: cached.config, source: "api", cachedAt };
+        return { config: cached.config, source: "api", cachedAt, error: null };
       }
 
       const rawData =
@@ -273,7 +274,7 @@ export async function fetchShopConfig(): Promise<FetchShopConfigResult> {
       const sanitized = sanitizeShopConfig(rawData);
       if (sanitized) {
         const cachedAt = await writeCachedShopConfig(sanitized, response.etag);
-        return { config: sanitized, source: "api", cachedAt };
+        return { config: sanitized, source: "api", cachedAt, error: null };
       }
     } catch {
       // Offline or API unreachable -> fall back to cache / defaults.
@@ -285,6 +286,7 @@ export async function fetchShopConfig(): Promise<FetchShopConfigResult> {
       config: cached.config,
       source: "cache",
       cachedAt: cached.cachedAt,
+      error: null,
     };
   }
 
@@ -292,6 +294,9 @@ export async function fetchShopConfig(): Promise<FetchShopConfigResult> {
     config: DEFAULT_SHOP_CONFIG,
     source: "default",
     cachedAt: null,
+    error: hasApiBaseUrl()
+      ? "Couldn't refresh live shop details. Showing saved shop info."
+      : null,
   };
 }
 
