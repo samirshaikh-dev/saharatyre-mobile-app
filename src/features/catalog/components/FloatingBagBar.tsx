@@ -1,3 +1,5 @@
+import { usePathname } from "expo-router";
+import { useEffect, useRef } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import Animated, {
   FadeIn,
@@ -6,6 +8,10 @@ import Animated, {
   SlideInDown,
   SlideOutDown,
   useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -27,9 +33,11 @@ import { formatINR, type InquiryTotals } from "@/utils/whatsapp";
 interface FloatingBagBarProps {
   totals: InquiryTotals;
   onPressReview: () => void;
-  /** Set false when docked directly above a bottom tab bar that already handles safe-area insets. */
+  /** Set false when docked above the bottom tab bar. */
   withSafeAreaBottom?: boolean;
 }
+
+const FLOAT_GAP = 10;
 
 export function FloatingBagBar({
   totals,
@@ -39,14 +47,42 @@ export function FloatingBagBar({
   const { colors } = useTheme();
   const motionEnabled = useMotionEnabled();
   const insets = useSafeAreaInsets();
+  const pathname = usePathname();
   const scrollTabBar = useOptionalScrollTabBar();
 
-  const dockAnimatedStyle = useAnimatedStyle(() => {
-    if (withSafeAreaBottom || !scrollTabBar) {
-      return { transform: [{ translateY: 0 }] };
+  const prevCountRef = useRef(totals.totalTyres);
+  const pulseScale = useSharedValue(1);
+
+  useEffect(() => {
+    const prev = prevCountRef.current;
+    prevCountRef.current = totals.totalTyres;
+
+    if (
+      totals.totalTyres > 0 &&
+      prev > 0 &&
+      totals.totalTyres !== prev &&
+      motionEnabled
+    ) {
+      pulseScale.set(
+        withSequence(
+          withTiming(1.025, { duration: motion.duration.tap * 0.6 }),
+          withSpring(1, motion.spring.press)
+        )
+      );
+    } else if (!motionEnabled) {
+      pulseScale.set(1);
     }
-    const visibleOffset = -scrollTabBar.tabBarHeight.value;
-    const hiddenOffset = -insets.bottom;
+  }, [totals.totalTyres, motionEnabled, pulseScale]);
+
+  const dockAnimatedStyle = useAnimatedStyle(() => {
+    const bottomSafe = Math.max(insets.bottom, FLOAT_GAP);
+    if (withSafeAreaBottom || !scrollTabBar) {
+      return {
+        transform: [{ translateY: -(bottomSafe + FLOAT_GAP) }],
+      };
+    }
+    const visibleOffset = -(scrollTabBar.tabBarHeight.value + FLOAT_GAP);
+    const hiddenOffset = -(bottomSafe + FLOAT_GAP);
     return {
       transform: [
         {
@@ -60,18 +96,26 @@ export function FloatingBagBar({
     };
   }, [withSafeAreaBottom, insets.bottom, scrollTabBar]);
 
-  if (totals.totalTyres === 0) return null;
+  const pulseAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pulseScale.value }],
+  }));
+
+  const isOnBagRoute = pathname === "/bag" || pathname.endsWith("/bag");
+  if (totals.totalTyres === 0 || isOnBagRoute) return null;
 
   const tyreCountLabel = `${totals.totalTyres} ${
     totals.totalTyres === 1 ? "tyre" : "tyres"
   }`;
 
-  const summaryDetail =
-    totals.totalSavings > 0
-      ? `Save ${formatINR(totals.totalSavings)}`
-      : totals.estimatedTotal > 0
-        ? `${formatINR(totals.estimatedTotal)}${totals.hasQuoteOnlyItems ? " + quote" : ""}`
-        : "Quote on WhatsApp";
+  const totalLabel =
+    totals.estimatedTotal > 0
+      ? `${formatINR(totals.estimatedTotal)}${totals.hasQuoteOnlyItems ? "+" : ""}`
+      : "Quote";
+
+  const a11yTotal =
+    totals.estimatedTotal > 0
+      ? `, total ${totals.estimatedTotal.toLocaleString("en-IN")} rupees`
+      : ", quote on WhatsApp";
 
   const entering = motionEnabled
     ? SlideInDown.springify()
@@ -84,82 +128,95 @@ export function FloatingBagBar({
     : FadeOut.duration(motion.duration.tap);
 
   return (
-    <Animated.View style={[styles.dockWrap, dockAnimatedStyle]}>
-      <Animated.View
-        entering={entering}
-        exiting={exiting}
-        style={[
-          styles.outer,
-          {
-            backgroundColor: colors.surfaceScrim,
-            borderTopColor: colors.border,
-            shadowColor: colors.neumorphicShadow,
-            paddingBottom: withSafeAreaBottom
-              ? Math.max(insets.bottom, spacing.sm + 4)
-              : spacing.sm + 2,
-          },
-        ]}
-      >
-        <View style={styles.barRow}>
-          <View style={styles.summaryCol}>
-            <View style={styles.headlineRow}>
-              <AnimatedCounterText
-                value={tyreCountLabel}
-                style={[
-                  typography.bodyMedium,
-                  tabularNums,
-                  styles.countText,
-                  { color: colors.text },
-                ]}
-              />
-              <Text
-                style={[
-                  typography.bodyMedium,
-                  { color: colors.textMuted },
-                ]}
-              >
-                ·
-              </Text>
-              <AnimatedCounterText
-                value={summaryDetail}
-                style={[
-                  typography.bodyMedium,
-                  tabularNums,
-                  styles.detailText,
-                  {
-                    color:
-                      totals.totalSavings > 0
-                        ? colors.warningText
-                        : colors.textSecondary,
-                  },
-                ]}
-              />
-            </View>
-          </View>
-
+    <Animated.View
+      pointerEvents="box-none"
+      style={[styles.dockWrap, dockAnimatedStyle]}
+    >
+      <Animated.View entering={entering} exiting={exiting}>
+        <Animated.View style={pulseAnimatedStyle}>
           <PressableScale
             onPress={onPressReview}
+            haptic="light"
             accessibilityRole="button"
-            accessibilityLabel={`View bag, ${tyreCountLabel}`}
+            accessibilityLabel={`View bag, ${tyreCountLabel}${a11yTotal}`}
             style={[
-              styles.cta,
+              styles.card,
               {
-                backgroundColor: colors.primary,
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                shadowColor: colors.neumorphicShadow,
               },
             ]}
           >
-            <Text
+            <View style={styles.leftCol}>
+              <Text
+                style={[
+                  typography.caption,
+                  tabularNums,
+                  styles.countText,
+                  { color: colors.textMuted },
+                ]}
+                numberOfLines={1}
+              >
+                {tyreCountLabel}
+              </Text>
+
+              <View style={styles.priceRow}>
+                <AnimatedCounterText
+                  value={totalLabel}
+                  style={[
+                    typography.priceHero,
+                    tabularNums,
+                    styles.totalText,
+                    { color: colors.text },
+                  ]}
+                  numberOfLines={1}
+                />
+
+                {totals.totalSavings > 0 ? (
+                  <View
+                    style={[
+                      styles.savingsPill,
+                      { backgroundColor: colors.savingsBg },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.savingsText,
+                        tabularNums,
+                        { color: colors.onSavings },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      Save {formatINR(totals.totalSavings)}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+
+            <View
               style={[
-                typography.bodyMedium,
-                styles.ctaLabel,
-                { color: colors.onPrimary },
+                styles.cta,
+                {
+                  backgroundColor: colors.primary,
+                },
               ]}
             >
-              View bag
-            </Text>
-            <AppIcon name="arrow-right" size={18} color={colors.onPrimary} />
+              <Text
+                style={[
+                  typography.bodyMedium,
+                  styles.ctaLabel,
+                  { color: colors.onPrimary },
+                ]}
+                numberOfLines={1}
+              >
+                View bag
+              </Text>
+              <AppIcon name="arrow-right" size={18} color={colors.onPrimary} />
+            </View>
           </PressableScale>
-        </View>
+        </Animated.View>
       </Animated.View>
     </Animated.View>
   );
@@ -168,53 +225,64 @@ export function FloatingBagBar({
 const styles = StyleSheet.create({
   dockWrap: {
     position: "absolute",
-    left: 0,
-    right: 0,
+    left: 14,
+    right: 14,
     bottom: 0,
+    zIndex: 12,
   },
-  outer: {
-    borderTopWidth: 1,
-    paddingTop: spacing.sm + 2,
-    paddingHorizontal: spacing.md,
+  card: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm + 2,
+    borderRadius: 22,
+    borderWidth: 1,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.sm,
+    paddingVertical: spacing.sm,
     ...Platform.select({
       ios: {
-        shadowOffset: { width: 0, height: -3 },
-        shadowOpacity: 0.12,
-        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.18,
+        shadowRadius: 12,
       },
       android: {
         elevation: 6,
       },
-      web: {
-        backdropFilter: "blur(14px)",
-      },
     }),
   },
-  barRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm + 4,
-  },
-  summaryCol: {
+  leftCol: {
     flex: 1,
     justifyContent: "center",
+    gap: 2,
   },
-  headlineRow: {
+  countText: {
+    fontWeight: "600",
+  },
+  priceRow: {
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
     gap: 6,
   },
-  countText: {
-    fontWeight: "700",
+  totalText: {
+    fontSize: 22,
+    lineHeight: 26,
+    fontWeight: "800",
   },
-  detailText: {
+  savingsPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radius.sm - 2,
+  },
+  savingsText: {
+    fontSize: 11.5,
+    lineHeight: 15,
     fontWeight: "700",
   },
   cta: {
-    minHeight: touchTarget.minIcon,
-    paddingHorizontal: spacing.md + 2,
+    minHeight: touchTarget.primaryCtaHeight,
+    paddingHorizontal: spacing.md,
     borderRadius: radius.full,
     flexDirection: "row",
     alignItems: "center",

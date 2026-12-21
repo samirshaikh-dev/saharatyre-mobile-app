@@ -203,7 +203,7 @@ export function CatalogScreen() {
   const selectedItem = selectedTyre ? getItem(selectedTyre.id) : undefined;
   const freshnessLabel = getFreshnessLabel(dataSource, cachedAt);
   const bottomClearance =
-    (totals.totalTyres > 0 ? 156 : 92) + insets.bottom;
+    (totals.totalTyres > 0 ? 196 : 104) + insets.bottom;
 
   return (
     <Screen edges={["top"]}>

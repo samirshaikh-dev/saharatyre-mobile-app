@@ -1,7 +1,6 @@
 import type { Tabs } from "expo-router";
 import { useEffect, useRef, type ComponentProps } from "react";
 import {
-  Platform,
   StyleSheet,
   Text,
   View,
@@ -147,7 +146,7 @@ export function SaharaTabBar({
         styles.bar,
         barAnimatedStyle,
         {
-          backgroundColor: colors.surfaceScrim,
+          backgroundColor: colors.surface,
           borderTopColor: colors.border,
           paddingBottom: Math.max(insets.bottom, spacing.xs + 2),
         },
@@ -202,6 +201,7 @@ export function SaharaTabBar({
               key={route.key}
               onPress={handlePress}
               onLongPress={handleLongPress}
+              android_ripple={{ color: "transparent", borderless: false }}
               accessibilityRole="tab"
               accessibilityState={{ selected: isFocused }}
               accessibilityLabel={
@@ -277,11 +277,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 0,
     paddingTop: spacing.xs + 2,
     paddingHorizontal: spacing.sm,
-    ...Platform.select({
-      web: {
-        backdropFilter: "blur(14px)",
-      },
-    }),
   },
   tabsRow: {
     position: "relative",
