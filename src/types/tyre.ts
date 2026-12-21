@@ -6,7 +6,16 @@ export type TyreCondition = "new" | "used";
 
 export type TyrePosition = "front" | "rear" | "front_rear";
 
-export type VapiArea = "Chala" | "GIDC" | "Gunjan" | "NH-48";
+export type VapiArea = "Chala" | "GIDC" | "Gunjan" | "NH-48" | "Other";
+
+export type PaymentMethod = "cash" | "upi";
+
+export interface CustomerOrderDetails {
+  area: VapiArea | null;
+  address: string;
+  name: string;
+  paymentMethod: PaymentMethod | null;
+}
 
 export interface TyreSpecs {
   dotCode?: string;

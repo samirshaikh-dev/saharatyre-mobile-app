@@ -3,7 +3,12 @@ import {
   FREE_FITTING_TYRE_THRESHOLD,
   INQUIRY_WHATSAPP_DIGITS,
 } from "../constants/shop";
-import type { InquiryItem, Tyre, VapiArea } from "../types/tyre";
+import type {
+  InquiryItem,
+  PaymentMethod,
+  Tyre,
+  VapiArea,
+} from "../types/tyre";
 
 export function hasFixedPrice(tyre: Pick<Tyre, "price">): boolean {
   return typeof tyre.price === "number" && tyre.price > 0;
@@ -39,6 +44,7 @@ export function hasTyreOffer(
 export interface InquiryTotals {
   totalTyres: number;
   pricedSubtotal: number;
+  mrpTotal: number;
   fittingTotal: number;
   estimatedTotal: number;
   totalSavings: number;
@@ -49,6 +55,7 @@ export interface InquiryTotals {
 export function calculateInquiryTotals(items: InquiryItem[]): InquiryTotals {
   let totalTyres = 0;
   let pricedSubtotal = 0;
+  let mrpTotal = 0;
   let rawFittingTotal = 0;
   let totalSavings = 0;
   let hasQuoteOnlyItems = false;
@@ -56,8 +63,11 @@ export function calculateInquiryTotals(items: InquiryItem[]): InquiryTotals {
   for (const item of items) {
     totalTyres += item.quantity;
     if (hasFixedPrice(item.tyre)) {
-      pricedSubtotal += (item.tyre.price as number) * item.quantity;
-      totalSavings += getTyreSavingsPerUnit(item.tyre) * item.quantity;
+      const unitPrice = item.tyre.price as number;
+      const unitSavings = getTyreSavingsPerUnit(item.tyre);
+      pricedSubtotal += unitPrice * item.quantity;
+      mrpTotal += (unitPrice + unitSavings) * item.quantity;
+      totalSavings += unitSavings * item.quantity;
     } else {
       hasQuoteOnlyItems = true;
     }
@@ -76,6 +86,7 @@ export function calculateInquiryTotals(items: InquiryItem[]): InquiryTotals {
   return {
     totalTyres,
     pricedSubtotal,
+    mrpTotal,
     fittingTotal,
     estimatedTotal: pricedSubtotal + fittingTotal,
     totalSavings,
@@ -87,6 +98,10 @@ export function calculateInquiryTotals(items: InquiryItem[]): InquiryTotals {
 export interface BuildInquiryMessageParams {
   items: InquiryItem[];
   area: VapiArea | null;
+  address?: string;
+  name?: string;
+  paymentMethod?: PaymentMethod | null;
+  freeFittingAtShop?: boolean;
 }
 
 /**
@@ -95,49 +110,66 @@ export interface BuildInquiryMessageParams {
 export function formatWhatsAppInquiryMessage({
   items,
   area,
+  address,
+  name,
+  paymentMethod,
+  freeFittingAtShop,
 }: BuildInquiryMessageParams): string {
   const totals = calculateInquiryTotals(items);
 
-  const lines: string[] = ["Hi SaharaTyre Vapi,"];
-
-  if (area) {
-    lines.push(`My Vapi Area: ${area}`);
-  }
-
-  lines.push("", "2-Wheeler Tyre Inquiry:");
+  const lines: string[] = ["Hi SaharaTyre, I'd like to order:"];
 
   items.forEach((item, index) => {
-    const { tyre, quantity, includeFitting } = item;
-    const conditionTag = tyre.condition === "used" ? "Tested Used" : "New";
-    const tubeTag = tyre.tubeless ? "Tubeless" : "Tube-Type";
-    const priceLabel = hasFixedPrice(tyre)
-      ? `${formatINR(tyre.price as number)} each`
+    const { tyre, quantity } = item;
+    const linePrice = hasFixedPrice(tyre)
+      ? formatINR((tyre.price as number) * quantity)
       : "Ask Price";
-    const fittingLabel = includeFitting
-      ? totals.qualifiesForFreeFitting
-        ? " + Free Fitting"
-        : " + Fitting"
-      : "";
+    const usedTag = tyre.condition === "used" ? " [Used]" : "";
 
     lines.push(
-      `${index + 1}. ${tyre.brand} ${tyre.model} (${tyre.size}) [${conditionTag}, ${tubeTag}] x${quantity} — ${priceLabel}${fittingLabel}`
+      `${index + 1}. ${tyre.brand} ${tyre.model}${usedTag} (${tyre.size}) x${quantity} - ${linePrice}`
     );
   });
 
-  lines.push("");
-
   if (totals.estimatedTotal > 0) {
-    const suffix = totals.hasQuoteOnlyItems ? " (+ quote items)" : "";
-    lines.push(`Estimated Total: ${formatINR(totals.estimatedTotal)}${suffix}`);
+    const quoteSuffix = totals.hasQuoteOnlyItems ? " + quote" : "";
+    const savingSuffix =
+      totals.totalSavings > 0
+        ? ` (Save ${formatINR(totals.totalSavings)})`
+        : "";
+    lines.push(
+      `Total: ${formatINR(totals.estimatedTotal)}${quoteSuffix}${savingSuffix}`
+    );
   } else {
-    lines.push("Estimated Total: Please share best Vapi price");
+    lines.push("Total: Please share best Vapi price");
   }
 
-  if (totals.qualifiesForFreeFitting) {
-    lines.push("Perk Applied: Free Fitting in Vapi (2+ tyres)");
+  const fittingApplied = Boolean(
+    freeFittingAtShop && totals.qualifiesForFreeFitting
+  );
+  lines.push(`Free fitting at shop: ${fittingApplied ? "Yes" : "No"}`);
+
+  if (paymentMethod) {
+    lines.push(`Payment: ${paymentMethod === "upi" ? "UPI" : "Cash"}`);
   }
 
-  lines.push("Please confirm stock & fitting timing.");
+  const trimmedName = name?.trim();
+  if (trimmedName) {
+    lines.push(`Name: ${trimmedName}`);
+  }
+
+  const trimmedAddress = address?.trim() ?? "";
+  const areaSuffix = area && area !== "Other" ? area : "";
+  const fullAddress =
+    trimmedAddress && areaSuffix
+      ? trimmedAddress.toLowerCase().includes(areaSuffix.toLowerCase())
+        ? trimmedAddress
+        : `${trimmedAddress}, ${areaSuffix}`
+      : trimmedAddress || areaSuffix;
+
+  if (fullAddress) {
+    lines.push(`Address: ${fullAddress}`);
+  }
 
   return lines.join("\n");
 }

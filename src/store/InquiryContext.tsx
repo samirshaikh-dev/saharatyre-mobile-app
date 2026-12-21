@@ -10,11 +10,14 @@ import {
 
 import {
   getLastVehicleFilter,
+  getSavedCustomerDetails,
   getSavedInquiryState,
+  saveCustomerDetails,
   saveInquiryState,
   saveLastVehicleFilter,
 } from "@/services/tyreApi";
 import type {
+  CustomerOrderDetails,
   InquiryItem,
   Tyre,
   VapiArea,
@@ -22,10 +25,19 @@ import type {
 } from "@/types/tyre";
 import { calculateInquiryTotals, type InquiryTotals } from "@/utils/whatsapp";
 
+const DEFAULT_CUSTOMER_DETAILS: CustomerOrderDetails = {
+  area: null,
+  address: "",
+  name: "",
+  paymentMethod: null,
+};
+
 interface InquiryContextValue {
   items: InquiryItem[];
   totals: InquiryTotals;
   selectedArea: VapiArea | null;
+  customerDetails: CustomerOrderDetails;
+  freeFittingEnabled: boolean;
   lastPickFilter: VehicleFilter | null;
   hydrated: boolean;
   getItem: (tyreId: string) => InquiryItem | undefined;
@@ -36,8 +48,11 @@ interface InquiryContextValue {
     includeFitting?: boolean
   ) => void;
   decrementTyre: (tyreId: string) => void;
+  removeTyre: (tyreId: string) => void;
   toggleFitting: (tyreId: string) => void;
+  setFreeFittingEnabled: (enabled: boolean) => void;
   setSelectedArea: (area: VapiArea | null) => void;
+  updateCustomerDetails: (next: CustomerOrderDetails) => void;
   rememberVehicleFilter: (filter: VehicleFilter) => void;
   clearBag: () => void;
 }
@@ -46,7 +61,11 @@ const InquiryContext = createContext<InquiryContextValue | null>(null);
 
 export function InquiryProvider({ children }: PropsWithChildren) {
   const [items, setItems] = useState<InquiryItem[]>([]);
-  const [selectedArea, setSelectedArea] = useState<VapiArea | null>("GIDC");
+  const [selectedArea, setSelectedAreaState] = useState<VapiArea | null>(null);
+  const [customerDetails, setCustomerDetails] = useState<CustomerOrderDetails>(
+    DEFAULT_CUSTOMER_DETAILS
+  );
+  const [freeFittingEnabled, setFreeFittingEnabled] = useState(true);
   const [lastPickFilter, setLastPickFilter] = useState<VehicleFilter | null>(
     null
   );
@@ -55,15 +74,24 @@ export function InquiryProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     let active = true;
     void (async () => {
-      const [savedFilter, savedInquiry] = await Promise.all([
+      const [savedFilter, savedInquiry, savedDetails] = await Promise.all([
         getLastVehicleFilter(),
         getSavedInquiryState(),
+        getSavedCustomerDetails(),
       ]);
       if (!active) return;
       if (savedFilter) setLastPickFilter(savedFilter);
       if (savedInquiry) {
         setItems(savedInquiry.items);
-        setSelectedArea(savedInquiry.area);
+        setSelectedAreaState(savedInquiry.area);
+      }
+      if (savedDetails) {
+        setCustomerDetails(savedDetails);
+        if (savedDetails.area) {
+          setSelectedAreaState(savedDetails.area);
+        }
+      } else if (savedInquiry?.area) {
+        setCustomerDetails((prev) => ({ ...prev, area: savedInquiry.area }));
       }
       setHydrated(true);
     })();
@@ -76,6 +104,21 @@ export function InquiryProvider({ children }: PropsWithChildren) {
     if (!hydrated) return;
     void saveInquiryState({ items, area: selectedArea });
   }, [hydrated, items, selectedArea]);
+
+  const setSelectedArea = useCallback((area: VapiArea | null) => {
+    setSelectedAreaState(area);
+    setCustomerDetails((prev) => {
+      const next = { ...prev, area };
+      void saveCustomerDetails(next);
+      return next;
+    });
+  }, []);
+
+  const updateCustomerDetails = useCallback((next: CustomerOrderDetails) => {
+    setCustomerDetails(next);
+    setSelectedAreaState(next.area);
+    void saveCustomerDetails(next);
+  }, []);
 
   const getItem = useCallback(
     (tyreId: string) => items.find((entry) => entry.tyre.id === tyreId),
@@ -158,6 +201,10 @@ export function InquiryProvider({ children }: PropsWithChildren) {
     );
   }, []);
 
+  const removeTyre = useCallback((tyreId: string) => {
+    setItems((prev) => prev.filter((entry) => entry.tyre.id !== tyreId));
+  }, []);
+
   const toggleFitting = useCallback((tyreId: string) => {
     setItems((prev) =>
       prev.map((entry) =>
@@ -175,8 +222,7 @@ export function InquiryProvider({ children }: PropsWithChildren) {
 
   const clearBag = useCallback(() => {
     setItems([]);
-    void saveInquiryState({ items: [], area: selectedArea });
-  }, [selectedArea]);
+  }, []);
 
   const totals = useMemo(() => calculateInquiryTotals(items), [items]);
 
@@ -185,14 +231,19 @@ export function InquiryProvider({ children }: PropsWithChildren) {
       items,
       totals,
       selectedArea,
+      customerDetails,
+      freeFittingEnabled,
       lastPickFilter,
       hydrated,
       getItem,
       addTyre,
       setTyreQuantity,
       decrementTyre,
+      removeTyre,
       toggleFitting,
+      setFreeFittingEnabled,
       setSelectedArea,
+      updateCustomerDetails,
       rememberVehicleFilter,
       clearBag,
     }),
@@ -200,13 +251,18 @@ export function InquiryProvider({ children }: PropsWithChildren) {
       items,
       totals,
       selectedArea,
+      customerDetails,
+      freeFittingEnabled,
       lastPickFilter,
       hydrated,
       getItem,
       addTyre,
       setTyreQuantity,
       decrementTyre,
+      removeTyre,
       toggleFitting,
+      setSelectedArea,
+      updateCustomerDetails,
       rememberVehicleFilter,
       clearBag,
     ]

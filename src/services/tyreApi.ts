@@ -5,8 +5,10 @@ import { VAPI_AREAS } from "@/constants/shop";
 import { SEED_TYRES } from "@/data/seedTyres";
 import { apiRequest } from "@/services/api/client";
 import type {
+  CustomerOrderDetails,
   FetchTyresResult,
   InquiryItem,
+  PaymentMethod,
   Tyre,
   TyreCondition,
   TyrePosition,
@@ -17,6 +19,7 @@ import type {
 const TYRES_CACHE_KEY = "saharatyre:v1:tyres_cache";
 const LAST_PICK_FILTER_KEY = "saharatyre:v1:last_pick_filter";
 const INQUIRY_STATE_KEY = "saharatyre:v1:inquiry_state";
+const CUSTOMER_DETAILS_KEY = "saharatyre:v1:customer_details";
 
 interface CachedTyresPayload {
   tyres: Tyre[];
@@ -263,5 +266,43 @@ export async function saveInquiryState(
     await AsyncStorage.setItem(INQUIRY_STATE_KEY, JSON.stringify(state));
   } catch {
     // Non-critical persistence.
+  }
+}
+
+export async function getSavedCustomerDetails(): Promise<CustomerOrderDetails | null> {
+  try {
+    const raw = await AsyncStorage.getItem(CUSTOMER_DETAILS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CustomerOrderDetails>;
+
+    const area: VapiArea | null =
+      typeof parsed.area === "string" &&
+      (VAPI_AREAS as string[]).includes(parsed.area)
+        ? (parsed.area as VapiArea)
+        : null;
+
+    const paymentMethod: PaymentMethod | null =
+      parsed.paymentMethod === "cash" || parsed.paymentMethod === "upi"
+        ? parsed.paymentMethod
+        : null;
+
+    return {
+      area,
+      address: typeof parsed.address === "string" ? parsed.address : "",
+      name: typeof parsed.name === "string" ? parsed.name : "",
+      paymentMethod,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function saveCustomerDetails(
+  details: CustomerOrderDetails
+): Promise<void> {
+  try {
+    await AsyncStorage.setItem(CUSTOMER_DETAILS_KEY, JSON.stringify(details));
+  } catch {
+    // Non-critical device-only persistence.
   }
 }

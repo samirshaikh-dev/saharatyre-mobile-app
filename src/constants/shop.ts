@@ -146,7 +146,13 @@ export function getShopOpenStatus(now: Date = new Date()): ShopOpenStatus {
 export const INQUIRY_WHATSAPP_DIGITS = SHOP_CONFIG.whatsappDigits;
 export const INQUIRY_DISPLAY_PHONE = SHOP_CONFIG.displayPhone;
 
-export const VAPI_AREAS: VapiArea[] = ["Chala", "GIDC", "Gunjan", "NH-48"];
+export const VAPI_AREAS: VapiArea[] = [
+  "Chala",
+  "GIDC",
+  "Gunjan",
+  "NH-48",
+  "Other",
+];
 
 /** Default per-tyre fitting charge in INR when fitting add-on is enabled. */
 export const DEFAULT_FITTING_FEE_INR = 100;
