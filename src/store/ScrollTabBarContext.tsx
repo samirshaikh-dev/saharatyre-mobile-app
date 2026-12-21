@@ -7,6 +7,7 @@ import {
   type PropsWithChildren,
 } from "react";
 import {
+  Easing,
   useAnimatedScrollHandler,
   useSharedValue,
   withTiming,
@@ -51,7 +52,12 @@ export function ScrollTabBarProvider({ children }: PropsWithChildren) {
   );
 
   const showTabBar = useCallback(() => {
-    tabBarHidden.set(withTiming(0, { duration: motion.duration.exit }));
+    tabBarHidden.set(
+      withTiming(0, {
+        duration: motion.duration.segmented,
+        easing: Easing.out(Easing.cubic),
+      })
+    );
   }, [tabBarHidden]);
 
   const value = useMemo(
@@ -119,15 +125,30 @@ export function useTabBarScrollHandler(options?: {
         const dy = y - prevY.get();
         if (y <= 16) {
           if (tabBarHidden.get() !== 0) {
-            tabBarHidden.set(withTiming(0, { duration: motion.duration.exit }));
+            tabBarHidden.set(
+              withTiming(0, {
+                duration: motion.duration.segmented,
+                easing: Easing.out(Easing.cubic),
+              })
+            );
           }
         } else if (dy > 10 && y > 48) {
           if (tabBarHidden.get() !== 1) {
-            tabBarHidden.set(withTiming(1, { duration: motion.duration.exit }));
+            tabBarHidden.set(
+              withTiming(1, {
+                duration: motion.duration.segmented,
+                easing: Easing.out(Easing.cubic),
+              })
+            );
           }
         } else if (dy < -10) {
           if (tabBarHidden.get() !== 0) {
-            tabBarHidden.set(withTiming(0, { duration: motion.duration.exit }));
+            tabBarHidden.set(
+              withTiming(0, {
+                duration: motion.duration.segmented,
+                easing: Easing.out(Easing.cubic),
+              })
+            );
           }
         }
       }

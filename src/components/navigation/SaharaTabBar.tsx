@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
+  Easing,
   interpolate,
   useAnimatedStyle,
   useSharedValue,
@@ -73,7 +74,10 @@ export function SaharaTabBar({
     showTabBar();
     activeIndex.set(
       motionEnabled
-        ? withTiming(state.index, { duration: motion.duration.tap })
+        ? withTiming(state.index, {
+            duration: motion.duration.segmented,
+            easing: Easing.out(Easing.cubic),
+          })
         : state.index
     );
   }, [state.index, motionEnabled, activeIndex, showTabBar]);
