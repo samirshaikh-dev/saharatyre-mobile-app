@@ -79,8 +79,8 @@ export function PerkProgressBar({ totalTyres }: PerkProgressBarProps) {
           ]}
         >
           {unlocked
-            ? `Free Fitting in Vapi unlocked (${threshold}+ tyres)`
-            : `${totalTyres}/${threshold} tyres — add ${remaining} more for Free Fitting in Vapi`}
+            ? `Free Fitting in Vapi unlocked! ✨`
+            : `You've added ${totalTyres} of ${threshold} tyres — ${remaining} more to unlock Free Fitting in Vapi`}
         </Text>
       </View>
 
