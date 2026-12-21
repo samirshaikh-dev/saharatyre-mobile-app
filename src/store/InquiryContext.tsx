@@ -16,7 +16,9 @@ import {
   saveInquiryState,
   saveLastVehicleFilter,
 } from "@/services/tyreApi";
+import { useShopConfig } from "@/store/ShopConfigContext";
 import type {
+  BagValidationResult,
   CustomerOrderDetails,
   InquiryItem,
   Tyre,
@@ -58,12 +60,14 @@ interface InquiryContextValue {
   setSelectedArea: (area: VapiArea | null) => void;
   updateCustomerDetails: (next: CustomerOrderDetails) => void;
   rememberVehicleFilter: (filter: VehicleFilter) => void;
+  reconcileBagWithValidation: (result: BagValidationResult) => void;
   clearBag: () => void;
 }
 
 const InquiryContext = createContext<InquiryContextValue | null>(null);
 
 export function InquiryProvider({ children }: PropsWithChildren) {
+  const { shopConfig } = useShopConfig();
   const [items, setItems] = useState<InquiryItem[]>([]);
   const [selectedArea, setSelectedAreaState] = useState<VapiArea | null>(null);
   const [customerDetails, setCustomerDetails] = useState<CustomerOrderDetails>(
@@ -150,6 +154,7 @@ export function InquiryProvider({ children }: PropsWithChildren) {
           idx === existingIndex
             ? {
                 ...entry,
+                tyre,
                 quantity: Math.min(entry.quantity + 1, 10),
                 includeFitting:
                   options?.includeFitting ?? entry.includeFitting,
@@ -187,6 +192,7 @@ export function InquiryProvider({ children }: PropsWithChildren) {
           idx === existingIndex
             ? {
                 ...entry,
+                tyre,
                 quantity: clamped,
                 includeFitting: includeFitting ?? entry.includeFitting,
               }
@@ -226,11 +232,36 @@ export function InquiryProvider({ children }: PropsWithChildren) {
     void saveLastVehicleFilter(filter);
   }, []);
 
+  const reconcileBagWithValidation = useCallback(
+    (result: BagValidationResult) => {
+      const byId = new Map(result.items.map((entry) => [entry.tyreId, entry]));
+      setItems((prev) =>
+        prev.flatMap((entry) => {
+          const check = byId.get(entry.tyre.id);
+          if (!check) return [entry];
+          if (!check.exists) return [];
+          const updatedTyre: Tyre = check.tyre ?? {
+            ...entry.tyre,
+            inStock: check.inStock,
+            price: check.currentPrice,
+            mrp: check.currentMrp,
+            fittingFee: check.currentFittingFee ?? entry.tyre.fittingFee,
+          };
+          return [{ ...entry, tyre: updatedTyre }];
+        })
+      );
+    },
+    []
+  );
+
   const clearBag = useCallback(() => {
     setItems([]);
   }, []);
 
-  const totals = useMemo(() => calculateInquiryTotals(items), [items]);
+  const totals = useMemo(
+    () => calculateInquiryTotals(items, shopConfig.perks),
+    [items, shopConfig.perks]
+  );
 
   const value = useMemo<InquiryContextValue>(
     () => ({
@@ -251,6 +282,7 @@ export function InquiryProvider({ children }: PropsWithChildren) {
       setSelectedArea,
       updateCustomerDetails,
       rememberVehicleFilter,
+      reconcileBagWithValidation,
       clearBag,
     }),
     [
@@ -270,6 +302,7 @@ export function InquiryProvider({ children }: PropsWithChildren) {
       setSelectedArea,
       updateCustomerDetails,
       rememberVehicleFilter,
+      reconcileBagWithValidation,
       clearBag,
     ]
   );

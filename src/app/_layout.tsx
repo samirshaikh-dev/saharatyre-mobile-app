@@ -9,7 +9,11 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AppErrorBoundary } from "@/components/ui/AppErrorBoundary";
-import { InquiryProvider, useInquiry } from "@/store";
+import {
+  InquiryProvider,
+  ShopConfigProvider,
+  useInquiry,
+} from "@/store";
 import { colors } from "@/theme";
 
 export { AppErrorBoundary as ErrorBoundary };
@@ -73,11 +77,13 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
-        <InquiryProvider>
-          <StatusBar style="dark" />
-          <NavigationBar style="dark" />
-          <RootNavigator />
-        </InquiryProvider>
+        <ShopConfigProvider>
+          <InquiryProvider>
+            <StatusBar style="dark" />
+            <NavigationBar style="dark" />
+            <RootNavigator />
+          </InquiryProvider>
+        </ShopConfigProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

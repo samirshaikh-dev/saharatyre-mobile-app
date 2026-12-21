@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import logoSource from "@/assets/images/logo.png";
-import { SHOP_CONFIG } from "@/constants/shop";
 import { useTheme } from "@/hooks";
+import { useShopConfig } from "@/store";
 import { radius, screenPadding, spacing, typography } from "@/theme";
 
 interface BrandHeaderProps {
@@ -19,6 +19,7 @@ export function BrandHeader({
   showBottomBorder = true,
 }: BrandHeaderProps) {
   const { colors } = useTheme();
+  const { shopConfig } = useShopConfig();
 
   return (
     <View
@@ -45,14 +46,14 @@ export function BrandHeader({
             source={logoSource}
             style={styles.logo}
             contentFit="contain"
-            accessibilityLabel={`${SHOP_CONFIG.name} logo`}
+            accessibilityLabel={`${shopConfig.name} logo`}
           />
         </View>
         <Text
           style={[typography.title, styles.brandName, { color: colors.text }]}
           numberOfLines={1}
         >
-          {SHOP_CONFIG.name}
+          {shopConfig.name}
         </Text>
       </View>
 

@@ -1,5 +1,5 @@
-import { router } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useRef, useState } from "react";
 import {
   Alert,
   Platform,
@@ -23,16 +23,13 @@ import { PressableScale } from "@/components/ui/PressableScale";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { StatusPill } from "@/components/ui/StatusPill";
-import {
-  BAG_PAYMENT_NOTE,
-  FREE_FITTING_TYRE_THRESHOLD,
-  INQUIRY_DISPLAY_PHONE,
-} from "@/constants/shop";
 import { InquiryItemRow } from "@/features/inquiry/components/InquiryItemRow";
 import { OrderDetailsSheet } from "@/features/inquiry/components/OrderDetailsSheet";
 import { PerkProgressBar } from "@/features/inquiry/components/PerkProgressBar";
 import { useMotionEnabled, useTheme } from "@/hooks";
-import { useInquiry } from "@/store";
+import { createIdempotencyKey } from "@/services/api/client";
+import { createBagInquiry, validateBagItems } from "@/services/inquiryApi";
+import { useInquiry, useShopConfig } from "@/store";
 import { useOptionalScrollTabBar } from "@/store/ScrollTabBarContext";
 import {
   haptics,
@@ -48,12 +45,15 @@ import type { CustomerOrderDetails } from "@/types/tyre";
 import { safeGoBack } from "@/utils/navigation";
 import { formatINR, openWhatsAppInquiry } from "@/utils/whatsapp";
 
+const BAG_VALIDATION_STALE_MS = 5 * 60 * 1000;
+
 interface InquiryScreenProps {
   isTabScreen?: boolean;
 }
 
 export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
   const { colors } = useTheme();
+  const { shopConfig } = useShopConfig();
   const motionEnabled = useMotionEnabled();
   const insets = useSafeAreaInsets();
   const scrollTabBar = useOptionalScrollTabBar();
@@ -66,22 +66,76 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
     decrementTyre,
     setFreeFittingEnabled,
     updateCustomerDetails,
+    reconcileBagWithValidation,
     clearBag,
   } = useInquiry();
 
   const [detailsSheetOpen, setDetailsSheetOpen] = useState(false);
+  const [validatingBag, setValidatingBag] = useState(false);
+  const [validationWarnings, setValidationWarnings] = useState<string[]>([]);
   const [dockHeight, setDockHeight] = useState(104);
   const [handoffSuccess, setHandoffSuccess] = useState(false);
   const [handoffError, setHandoffError] = useState<string | null>(null);
-  const handoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastValidatedAtRef = useRef<number>(0);
 
-  useEffect(() => {
-    return () => {
-      if (handoffTimerRef.current) {
-        clearTimeout(handoffTimerRef.current);
+  const runBagValidation = useCallback(
+    async (currentItems: typeof items): Promise<boolean> => {
+      if (currentItems.length === 0) return false;
+
+      const result = await validateBagItems(currentItems);
+      lastValidatedAtRef.current = Date.now();
+      if (!result) return currentItems.length > 0;
+
+      const hasChanges =
+        !result.valid ||
+        result.items.some(
+          (entry) => !entry.exists || entry.priceChanged || !entry.inStock
+        );
+      if (hasChanges) {
+        reconcileBagWithValidation(result);
       }
-    };
-  }, []);
+
+      const derivedWarnings = [...result.warnings];
+      if (derivedWarnings.length === 0) {
+        for (const entry of result.items) {
+          if (!entry.exists) {
+            derivedWarnings.push("One or more unavailable tyres were removed.");
+            break;
+          }
+          if (!entry.inStock) {
+            derivedWarnings.push("Some tyres are currently out of stock.");
+            break;
+          }
+          if (entry.priceChanged) {
+            derivedWarnings.push(
+              "Prices were updated to the latest Vapi shop rates."
+            );
+            break;
+          }
+        }
+      }
+      setValidationWarnings(derivedWarnings);
+
+      const remainingCount = result.items.filter((entry) => entry.exists).length;
+      return remainingCount > 0;
+    },
+    [reconcileBagWithValidation]
+  );
+
+  // Revalidate bag when screen gains focus and last check is > 5 minutes old
+  useFocusEffect(
+    useCallback(() => {
+      if (items.length === 0) return;
+      const isStale =
+        Date.now() - lastValidatedAtRef.current > BAG_VALIDATION_STALE_MS;
+      if (isStale) {
+        void runBagValidation(items);
+      }
+    }, [items, runBagValidation])
+  );
+
+  const visibleValidationWarnings =
+    items.length > 0 ? validationWarnings : [];
 
   const dockAnimatedStyle = useAnimatedStyle(() => {
     if (!isTabScreen || !scrollTabBar) {
@@ -126,6 +180,19 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
     ]);
   };
 
+  const handleOpenOrderDetails = async () => {
+    if (items.length === 0 || handoffSuccess || validatingBag) return;
+    setValidatingBag(true);
+    try {
+      const hasRemainingItems = await runBagValidation(items);
+      if (hasRemainingItems) {
+        setDetailsSheetOpen(true);
+      }
+    } finally {
+      setValidatingBag(false);
+    }
+  };
+
   const handleConfirmOrderDetails = (nextDetails: CustomerOrderDetails) => {
     updateCustomerDetails(nextDetails);
     setDetailsSheetOpen(false);
@@ -135,34 +202,55 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
     haptics.success();
     setHandoffSuccess(true);
 
-    const delayMs = motionEnabled ? motion.duration.handoff : 0;
-    handoffTimerRef.current = setTimeout(() => {
-      handoffTimerRef.current = null;
-      void openWhatsAppInquiry({
+    const freeFittingApplied =
+      totals.qualifiesForFreeFitting && freeFittingEnabled;
+    const idempotencyKey = createIdempotencyKey();
+    const minDelayMs = motionEnabled ? motion.duration.handoff : 0;
+
+    void (async () => {
+      const [inquiry] = await Promise.all([
+        createBagInquiry({
+          items,
+          freeFittingAtShop: freeFittingApplied,
+          customer: nextDetails,
+          allowedServiceAreas: shopConfig.serviceAreas,
+          idempotencyKey,
+        }),
+        minDelayMs > 0
+          ? new Promise<void>((resolve) => setTimeout(resolve, minDelayMs))
+          : Promise.resolve(),
+      ]);
+
+      const opened = await openWhatsAppInquiry({
         items,
         area: nextDetails.area,
         address: nextDetails.address,
         name: nextDetails.name,
         paymentMethod: nextDetails.paymentMethod,
-        freeFittingAtShop:
-          totals.qualifiesForFreeFitting && freeFittingEnabled,
-      }).then((opened) => {
-        setHandoffSuccess(false);
-        if (!opened) {
-          setHandoffError(
-            `Could not open WhatsApp automatically. Message or call SaharaTyre Vapi at ${INQUIRY_DISPLAY_PHONE}.`
-          );
-        }
+        freeFittingAtShop: freeFittingApplied,
+        perks: shopConfig.perks,
+        shopName: shopConfig.name,
+        whatsappDigits: shopConfig.whatsappDigits,
+        overrideMessage: inquiry?.whatsappMessage,
       });
-    }, delayMs);
+
+      setHandoffSuccess(false);
+      if (!opened) {
+        setHandoffError(
+          `Could not open WhatsApp automatically. Message or call ${shopConfig.name} Vapi at ${shopConfig.displayPhone}.`
+        );
+      }
+    })();
   };
 
+  const freeFittingThreshold = shopConfig.perks.freeFittingTyreThreshold;
+  const hasFreeFittingPerk =
+    typeof freeFittingThreshold === "number" && freeFittingThreshold > 0;
   const isFreeFittingActive =
-    totals.qualifiesForFreeFitting && freeFittingEnabled;
-  const remainingForFreeFitting = Math.max(
-    0,
-    FREE_FITTING_TYRE_THRESHOLD - totals.totalTyres
-  );
+    hasFreeFittingPerk && totals.qualifiesForFreeFitting && freeFittingEnabled;
+  const remainingForFreeFitting = hasFreeFittingPerk
+    ? Math.max(0, freeFittingThreshold - totals.totalTyres)
+    : 0;
 
   const tyreCountLabel = `${totals.totalTyres} ${
     totals.totalTyres === 1 ? "tyre" : "tyres"
@@ -335,60 +423,63 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
             </Animated.View>
 
             {/* Compact Order-Level Free Fitting Switch Card */}
-            <Animated.View
-              layout={sectionLayout}
-              style={[
-                styles.fittingCard,
-                {
-                  backgroundColor: isFreeFittingActive
-                    ? colors.successSoft
-                    : colors.surface,
-                  borderColor: isFreeFittingActive
-                    ? colors.success
-                    : colors.border,
-                  opacity: totals.qualifiesForFreeFitting ? 1 : 0.72,
-                },
-              ]}
-            >
-              <AppIcon
-                name={isFreeFittingActive ? "check-circle" : "wrench-outline"}
-                size={22}
-                color={isFreeFittingActive ? colors.success : colors.textMuted}
-              />
+            {hasFreeFittingPerk ? (
+              <Animated.View
+                layout={sectionLayout}
+                style={[
+                  styles.fittingCard,
+                  {
+                    backgroundColor: isFreeFittingActive
+                      ? colors.successSoft
+                      : colors.surface,
+                    borderColor: isFreeFittingActive
+                      ? colors.success
+                      : colors.border,
+                    opacity: totals.qualifiesForFreeFitting ? 1 : 0.72,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name={isFreeFittingActive ? "check-circle" : "wrench-outline"}
+                  size={22}
+                  color={isFreeFittingActive ? colors.success : colors.textMuted}
+                />
 
-              <View style={styles.fittingCopy}>
-                <Text
-                  style={[
-                    typography.bodyMedium,
-                    styles.fittingTitle,
-                    { color: colors.text },
-                  ]}
-                  numberOfLines={1}
-                >
-                  Free fitting at Vapi shop
-                </Text>
-                {!totals.qualifiesForFreeFitting ? (
+                <View style={styles.fittingCopy}>
                   <Text
                     style={[
-                      typography.caption,
-                      { color: colors.textSecondary },
+                      typography.bodyMedium,
+                      styles.fittingTitle,
+                      { color: colors.text },
                     ]}
                     numberOfLines={1}
                   >
-                    Add {remainingForFreeFitting} more tyre to unlock
+                    Free fitting at Vapi shop
                   </Text>
-                ) : null}
-              </View>
+                  {!totals.qualifiesForFreeFitting ? (
+                    <Text
+                      style={[
+                        typography.caption,
+                        { color: colors.textSecondary },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      Add {remainingForFreeFitting} more{" "}
+                      {remainingForFreeFitting === 1 ? "tyre" : "tyres"} to unlock
+                    </Text>
+                  ) : null}
+                </View>
 
-              <Switch
-                value={isFreeFittingActive}
-                onValueChange={setFreeFittingEnabled}
-                disabled={!totals.qualifiesForFreeFitting}
-                trackColor={{ false: colors.border, true: colors.success }}
-                thumbColor={colors.onPrimary}
-                accessibilityLabel="Free fitting at Vapi shop"
-              />
-            </Animated.View>
+                <Switch
+                  value={isFreeFittingActive}
+                  onValueChange={setFreeFittingEnabled}
+                  disabled={!totals.qualifiesForFreeFitting}
+                  trackColor={{ false: colors.border, true: colors.success }}
+                  thumbColor={colors.onPrimary}
+                  accessibilityLabel="Free fitting at Vapi shop"
+                />
+              </Animated.View>
+            ) : null}
 
             {/* Compact Total Card with Struck-Through MRP & Locked-Only Progress Bar */}
             <Animated.View
@@ -448,6 +539,33 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
               <PerkProgressBar totalTyres={totals.totalTyres} />
             </Animated.View>
 
+            {visibleValidationWarnings.length > 0 ? (
+              <View
+                style={[
+                  styles.errorBox,
+                  {
+                    backgroundColor: colors.accentSoft,
+                    borderColor: colors.warning,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name="information-outline"
+                  size={20}
+                  color={colors.warning}
+                />
+                <Text
+                  style={[
+                    typography.caption,
+                    styles.errorText,
+                    { color: colors.text },
+                  ]}
+                >
+                  {visibleValidationWarnings.join(" ")}
+                </Text>
+              </View>
+            ) : null}
+
             {handoffError ? (
               <View
                 style={[
@@ -497,15 +615,21 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
               }
               style={[styles.quietHelperText, { color: colors.textMuted }]}
             >
-              {BAG_PAYMENT_NOTE}
+              {shopConfig.copy.bagPaymentNote}
             </Animated.Text>
 
             <PrimaryButton
               variant="whatsapp"
-              disabled={handoffSuccess}
+              disabled={handoffSuccess || validatingBag}
               icon={handoffSuccess ? "check-circle" : "whatsapp"}
-              label={handoffSuccess ? "Opening WhatsApp…" : ctaLabel}
-              onPress={() => setDetailsSheetOpen(true)}
+              label={
+                handoffSuccess
+                  ? "Opening WhatsApp…"
+                  : validatingBag
+                    ? "Checking latest prices…"
+                    : ctaLabel
+              }
+              onPress={() => void handleOpenOrderDetails()}
             />
           </Animated.View>
 

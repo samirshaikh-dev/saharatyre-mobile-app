@@ -1,11 +1,12 @@
 import {
   DEFAULT_FITTING_FEE_INR,
+  DEFAULT_SHOP_CONFIG,
   FREE_FITTING_TYRE_THRESHOLD,
-  INQUIRY_WHATSAPP_DIGITS,
 } from "../constants/shop";
 import type {
   InquiryItem,
   PaymentMethod,
+  ShopPerksConfig,
   Tyre,
   VapiArea,
 } from "../types/tyre";
@@ -44,7 +45,17 @@ export interface InquiryTotals {
   qualifiesForFreeFitting: boolean;
 }
 
-export function calculateInquiryTotals(items: InquiryItem[]): InquiryTotals {
+export function calculateInquiryTotals(
+  items: InquiryItem[],
+  perks?: Partial<ShopPerksConfig>
+): InquiryTotals {
+  const defaultFittingFee =
+    perks?.defaultFittingFeeInr ?? DEFAULT_FITTING_FEE_INR;
+  const freeFittingThreshold =
+    perks && "freeFittingTyreThreshold" in perks
+      ? perks.freeFittingTyreThreshold
+      : FREE_FITTING_TYRE_THRESHOLD;
+
   let totalTyres = 0;
   let pricedSubtotal = 0;
   let mrpTotal = 0;
@@ -65,14 +76,15 @@ export function calculateInquiryTotals(items: InquiryItem[]): InquiryTotals {
     }
 
     if (item.includeFitting) {
-      const fee = item.tyre.fittingFee ?? DEFAULT_FITTING_FEE_INR;
+      const fee = item.tyre.fittingFee ?? defaultFittingFee;
       rawFittingTotal += fee * item.quantity;
     }
   }
 
   const qualifiesForFreeFitting =
-    FREE_FITTING_TYRE_THRESHOLD > 0 &&
-    totalTyres >= FREE_FITTING_TYRE_THRESHOLD;
+    typeof freeFittingThreshold === "number" &&
+    freeFittingThreshold > 0 &&
+    totalTyres >= freeFittingThreshold;
   const fittingTotal = qualifiesForFreeFitting ? 0 : rawFittingTotal;
 
   return {
@@ -94,6 +106,11 @@ export interface BuildInquiryMessageParams {
   name?: string;
   paymentMethod?: PaymentMethod | null;
   freeFittingAtShop?: boolean;
+  perks?: Partial<ShopPerksConfig>;
+  shopName?: string;
+  whatsappDigits?: string;
+  /** Optional server-formatted WhatsApp message (includes `Ref: ST-...`). */
+  overrideMessage?: string;
 }
 
 /**
@@ -106,20 +123,27 @@ export function formatWhatsAppInquiryMessage({
   name,
   paymentMethod,
   freeFittingAtShop,
+  perks,
+  shopName = DEFAULT_SHOP_CONFIG.name,
 }: BuildInquiryMessageParams): string {
-  const totals = calculateInquiryTotals(items);
+  const totals = calculateInquiryTotals(items, perks);
 
-  const lines: string[] = ["Hi SaharaTyre, I'd like to order:"];
+  const lines: string[] = [`Hi ${shopName}, I'd like to order:`];
 
   items.forEach((item, index) => {
     const { tyre, quantity } = item;
     const linePrice = hasFixedPrice(tyre)
       ? formatINR((tyre.price as number) * quantity)
       : "Ask Price";
-    const usedTag = tyre.condition === "used" ? " [Used]" : "";
+    const conditionTag =
+      tyre.condition === "used"
+        ? " [Used]"
+        : tyre.condition === "remold"
+          ? " [Remold]"
+          : "";
 
     lines.push(
-      `${index + 1}. ${tyre.brand} ${tyre.model}${usedTag} (${tyre.size}) x${quantity} - ${linePrice}`
+      `${index + 1}. ${tyre.brand} ${tyre.model}${conditionTag} (${tyre.size}) x${quantity} - ${linePrice}`
     );
   });
 
@@ -167,13 +191,23 @@ export function formatWhatsAppInquiryMessage({
 }
 
 export function buildWhatsAppUrl(params: BuildInquiryMessageParams): string {
-  const message = formatWhatsAppInquiryMessage(params);
-  return `https://wa.me/${INQUIRY_WHATSAPP_DIGITS}?text=${encodeURIComponent(message)}`;
+  const digits = params.whatsappDigits || DEFAULT_SHOP_CONFIG.whatsappDigits;
+  const message =
+    params.overrideMessage?.trim() || formatWhatsAppInquiryMessage(params);
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+}
+
+export interface AskPriceWhatsAppOptions {
+  shopName?: string;
+  whatsappDigits?: string;
 }
 
 export function buildAskPriceWhatsAppUrl(
-  tyre: Pick<Tyre, "brand" | "model" | "size">
+  tyre: Pick<Tyre, "brand" | "model" | "size">,
+  options?: AskPriceWhatsAppOptions
 ): string {
-  const message = `Hi SaharaTyre, what is the price of ${tyre.brand} ${tyre.model} (${tyre.size})?`;
-  return `https://wa.me/${INQUIRY_WHATSAPP_DIGITS}?text=${encodeURIComponent(message)}`;
+  const shopName = options?.shopName || DEFAULT_SHOP_CONFIG.name;
+  const digits = options?.whatsappDigits || DEFAULT_SHOP_CONFIG.whatsappDigits;
+  const message = `Hi ${shopName}, what is the price of ${tyre.brand} ${tyre.model} (${tyre.size})?`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }

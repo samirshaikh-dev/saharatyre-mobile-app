@@ -9,8 +9,8 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { AppIcon } from "@/components/ui/AppIcon";
-import { FREE_FITTING_TYRE_THRESHOLD } from "@/constants/shop";
 import { useMotionEnabled, useTheme } from "@/hooks";
+import { useShopConfig } from "@/store";
 import { motion, radius, spacing, tabularNums, typography } from "@/theme";
 
 interface PerkProgressBarProps {
@@ -24,9 +24,12 @@ interface PerkProgressBarProps {
  */
 export function PerkProgressBar({ totalTyres }: PerkProgressBarProps) {
   const { colors } = useTheme();
+  const { shopConfig } = useShopConfig();
   const motionEnabled = useMotionEnabled();
 
-  const threshold = FREE_FITTING_TYRE_THRESHOLD;
+  const rawThreshold = shopConfig.perks.freeFittingTyreThreshold;
+  const threshold =
+    typeof rawThreshold === "number" && rawThreshold > 0 ? rawThreshold : 0;
   const ratio =
     threshold > 0 ? Math.max(0, Math.min(totalTyres / threshold, 1)) : 0;
   const isLocked = threshold > 0 && totalTyres < threshold;

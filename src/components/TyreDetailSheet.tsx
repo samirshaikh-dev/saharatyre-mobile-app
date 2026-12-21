@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -16,11 +16,10 @@ import { AppIcon } from "@/components/ui/AppIcon";
 import { PressableScale } from "@/components/ui/PressableScale";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { StatusPill } from "@/components/ui/StatusPill";
-import {
-  DEFAULT_FITTING_FEE_INR,
-  FREE_FITTING_TYRE_THRESHOLD,
-} from "@/constants/shop";
 import { useMotionEnabled, useTheme } from "@/hooks";
+import { logQuoteInquiry } from "@/services/inquiryApi";
+import { fetchTyreById } from "@/services/tyreApi";
+import { useShopConfig } from "@/store";
 import {
   haptics,
   motion,
@@ -74,34 +73,84 @@ function TyreDetailSheetInner({
   onUpdateItem,
 }: TyreDetailSheetInnerProps) {
   const { colors } = useTheme();
+  const { shopConfig } = useShopConfig();
   const motionEnabled = useMotionEnabled();
   const insets = useSafeAreaInsets();
+  const [liveTyre, setLiveTyre] = useState<Tyre>(tyre);
+  const [isRemoved, setIsRemoved] = useState(false);
   const [specsExpanded, setSpecsExpanded] = useState(false);
   const [localFitting, setLocalFitting] = useState(includeFitting);
 
-  const isPriced = hasFixedPrice(tyre);
-  const fittingFee = tyre.fittingFee ?? DEFAULT_FITTING_FEE_INR;
-  const specs = tyre.specs;
+  // Open immediately with cached tyre, then silently reconcile with GET /api/tyres/:id
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    void fetchTyreById(tyre.id, controller.signal).then((result) => {
+      if (!active) return;
+      if (result.status === "ok") {
+        setLiveTyre(result.tyre);
+        setIsRemoved(false);
+      } else if (result.status === "not_found") {
+        setIsRemoved(true);
+      }
+    });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [tyre.id]);
+
+  const isPriced = hasFixedPrice(liveTyre);
+  const isAvailable = !isRemoved && liveTyre.inStock;
+  const fittingFee =
+    liveTyre.fittingFee ?? shopConfig.perks.defaultFittingFeeInr;
+  const freeFittingThreshold = shopConfig.perks.freeFittingTyreThreshold;
+  const hasFreeFittingPerk =
+    typeof freeFittingThreshold === "number" && freeFittingThreshold > 0;
+  const specs = liveTyre.specs;
+
+  const conditionLabel =
+    liveTyre.condition === "used"
+      ? "Tested Used"
+      : liveTyre.condition === "remold"
+        ? "Remold"
+        : "New";
 
   const handleToggleFitting = (nextValue: boolean) => {
     setLocalFitting(nextValue);
-    if (quantity > 0) {
-      onUpdateItem(tyre, quantity, nextValue);
+    if (quantity > 0 && isAvailable) {
+      onUpdateItem(liveTyre, quantity, nextValue);
     }
   };
 
   const handleIncrement = () => {
+    if (!isAvailable) return;
     haptics.light();
-    onUpdateItem(tyre, Math.min(quantity + 1, 10), localFitting);
+    onUpdateItem(liveTyre, Math.min(quantity + 1, 10), localFitting);
   };
 
   const handleDecrement = () => {
     haptics.light();
-    onUpdateItem(tyre, Math.max(quantity - 1, 0), localFitting);
+    onUpdateItem(liveTyre, Math.max(quantity - 1, 0), localFitting);
   };
 
   const handleAddFirst = () => {
-    onUpdateItem(tyre, 1, localFitting);
+    if (!isAvailable) return;
+    onUpdateItem(liveTyre, 1, localFitting);
+  };
+
+  const handleAskPrice = () => {
+    logQuoteInquiry({
+      type: "ask_price",
+      tyreId: liveTyre.id,
+      sourceScreen: "tyre_detail_sheet",
+    });
+    void openAskPriceWhatsApp(liveTyre, {
+      shopName: shopConfig.name,
+      whatsappDigits: shopConfig.whatsappDigits,
+    });
   };
 
   return (
@@ -146,11 +195,13 @@ function TyreDetailSheetInner({
           <View style={styles.headerRow}>
             <View style={styles.headerTitleWrap}>
               <Text style={[typography.title, { color: colors.text }]}>
-                {tyre.brand} {tyre.model}
+                {liveTyre.brand} {liveTyre.model}
               </Text>
               <Text style={[typography.caption, { color: colors.textMuted }]}>
-                {tyre.popularFitment ??
-                  (tyre.vehicleType === "bike" ? "Bike Tyre" : "Scooty Tyre")}
+                {liveTyre.popularFitment ??
+                  (liveTyre.vehicleType === "bike"
+                    ? "Bike Tyre"
+                    : "Scooty Tyre")}
               </Text>
             </View>
             <PressableScale
@@ -177,9 +228,9 @@ function TyreDetailSheetInner({
                 { backgroundColor: colors.backgroundSubtle },
               ]}
             >
-              {tyre.imageUrl ? (
+              {liveTyre.imageUrl ? (
                 <Image
-                  source={{ uri: tyre.imageUrl }}
+                  source={{ uri: liveTyre.imageUrl }}
                   style={styles.heroImage}
                   contentFit="cover"
                 />
@@ -192,7 +243,7 @@ function TyreDetailSheetInner({
                       { color: colors.primary, marginTop: spacing.xs },
                     ]}
                   >
-                    {tyre.size}
+                    {liveTyre.size}
                   </Text>
                 </View>
               )}
@@ -207,17 +258,20 @@ function TyreDetailSheetInner({
                 ]}
               >
                 <Text style={[typography.specPill, { color: colors.text }]}>
-                  {tyre.size}
+                  {liveTyre.size}
                 </Text>
               </View>
-              <StatusPill label={getPositionLabel(tyre.position)} tone="neutral" />
               <StatusPill
-                label={tyre.tubeless ? "Tubeless" : "Tube-Type"}
+                label={getPositionLabel(liveTyre.position)}
+                tone="neutral"
+              />
+              <StatusPill
+                label={liveTyre.tubeless ? "Tubeless" : "Tube-Type"}
                 tone="primary"
               />
               <StatusPill
-                label={tyre.condition === "used" ? "Tested Used" : "New"}
-                tone={tyre.condition === "used" ? "warning" : "success"}
+                label={conditionLabel}
+                tone={liveTyre.condition === "new" ? "success" : "warning"}
               />
             </View>
 
@@ -237,7 +291,7 @@ function TyreDetailSheetInner({
                 </Text>
                 {isPriced ? (
                   <Text style={[typography.priceHero, { color: colors.text }]}>
-                    {formatINR(tyre.price as number)}
+                    {formatINR(liveTyre.price as number)}
                   </Text>
                 ) : (
                   <View style={styles.askPricePad}>
@@ -246,9 +300,15 @@ function TyreDetailSheetInner({
                 )}
               </View>
               <StatusPill
-                label={tyre.inStock ? "Ready in Vapi" : "Out of Stock"}
-                tone={tyre.inStock ? "success" : "neutral"}
-                showDot={tyre.inStock}
+                label={
+                  isRemoved
+                    ? "Unavailable"
+                    : liveTyre.inStock
+                      ? "Ready in Vapi"
+                      : "Out of Stock"
+                }
+                tone={isAvailable ? "success" : "neutral"}
+                showDot={isAvailable}
               />
             </View>
 
@@ -283,9 +343,11 @@ function TyreDetailSheetInner({
                     Shop Fitting Add-On
                   </Text>
                   <Text style={[typography.caption, { color: colors.textMuted }]}>
-                    {qualifiesForFreeFitting
-                      ? "Free with 2+ tyres in Vapi"
-                      : `+${formatINR(fittingFee)} per tyre (Free on ${FREE_FITTING_TYRE_THRESHOLD}+ tyres)`}
+                    {qualifiesForFreeFitting && hasFreeFittingPerk
+                      ? `Free with ${freeFittingThreshold}+ tyres in Vapi`
+                      : hasFreeFittingPerk
+                        ? `+${formatINR(fittingFee)} per tyre (Free on ${freeFittingThreshold}+ tyres)`
+                        : `+${formatINR(fittingFee)} per tyre`}
                   </Text>
                 </View>
               </View>
@@ -369,7 +431,8 @@ function TyreDetailSheetInner({
                 variant="whatsapp"
                 label="Ask on WhatsApp"
                 icon="whatsapp"
-                onPress={() => void openAskPriceWhatsApp(tyre)}
+                disabled={isRemoved}
+                onPress={handleAskPrice}
                 style={styles.fullWidthBtn}
               />
             ) : quantity === 0 ? (
@@ -377,7 +440,7 @@ function TyreDetailSheetInner({
                 label="+ Add to Inquiry"
                 icon="plus"
                 haptic="light"
-                disabled={!tyre.inStock}
+                disabled={!isAvailable}
                 onPress={handleAddFirst}
                 style={styles.fullWidthBtn}
               />

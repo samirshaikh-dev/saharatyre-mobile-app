@@ -5,6 +5,8 @@ import { Platform, StyleSheet, Text, View } from "react-native";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { PressableScale } from "@/components/ui/PressableScale";
 import { useTheme } from "@/hooks";
+import { logQuoteInquiry } from "@/services/inquiryApi";
+import { useShopConfig } from "@/store";
 import {
   radius,
   tabularNums,
@@ -64,6 +66,7 @@ function TyreCardComponent({
   onDecrement,
 }: TyreCardProps) {
   const { colors } = useTheme();
+  const { shopConfig } = useShopConfig();
 
   const isPriced = hasFixedPrice(tyre);
   const savings = getTyreSavingsPerUnit(tyre);
@@ -83,6 +86,19 @@ function TyreCardComponent({
 
   const handleDecrementPress = () => {
     onDecrement(tyre.id);
+  };
+
+  const handleAskPricePress = () => {
+    if (!isAvailable) return;
+    logQuoteInquiry({
+      type: "ask_price",
+      tyreId: tyre.id,
+      sourceScreen: "catalog_card",
+    });
+    void openAskPriceWhatsApp(tyre, {
+      shopName: shopConfig.name,
+      whatsappDigits: shopConfig.whatsappDigits,
+    });
   };
 
   return (
@@ -234,7 +250,7 @@ function TyreCardComponent({
           <View>
             {!isPriced ? (
               <PressableScale
-                onPress={() => void openAskPriceWhatsApp(tyre)}
+                onPress={handleAskPricePress}
                 disabled={!isAvailable}
                 accessibilityRole="button"
                 accessibilityLabel={`Ask price for ${tyre.brand} ${tyre.model} ${tyre.size} on WhatsApp`}

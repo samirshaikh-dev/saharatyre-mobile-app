@@ -78,14 +78,14 @@ function InquiryItemRowComponent({
               >
                 {tyre.size}
               </Text>
-              {tyre.condition === "used" ? (
+              {tyre.condition === "used" || tyre.condition === "remold" ? (
                 <View
                   style={[styles.usedBadge, { backgroundColor: colors.usedBg }]}
                 >
                   <Text
                     style={[styles.usedBadgeText, { color: colors.onUsed }]}
                   >
-                    Used
+                    {tyre.condition === "remold" ? "Remold" : "Used"}
                   </Text>
                 </View>
               ) : null}

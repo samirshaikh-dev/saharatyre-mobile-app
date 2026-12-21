@@ -5,6 +5,7 @@ import type { Tyre } from "@/types/tyre";
 import {
   buildAskPriceWhatsAppUrl,
   buildWhatsAppUrl,
+  type AskPriceWhatsAppOptions,
   type BuildInquiryMessageParams,
 } from "./whatsappFormat";
 
@@ -23,9 +24,10 @@ export async function openWhatsAppInquiry(
 }
 
 export async function openAskPriceWhatsApp(
-  tyre: Pick<Tyre, "brand" | "model" | "size">
+  tyre: Pick<Tyre, "brand" | "model" | "size">,
+  options?: AskPriceWhatsAppOptions
 ): Promise<boolean> {
-  const url = buildAskPriceWhatsAppUrl(tyre);
+  const url = buildAskPriceWhatsAppUrl(tyre, options);
   try {
     await Linking.openURL(url);
     return true;

@@ -1,150 +1,12 @@
 import { env } from "@/config/env";
-import type { VapiArea } from "@/types/tyre";
+import type {
+  ShopConfig,
+  ShopOpeningHours,
+  ShopOpenStatus,
+  VapiArea,
+} from "@/types/tyre";
 
-export interface ShopOpenStatus {
-  isOpen: boolean;
-  label: string;
-}
-
-/**
- * Centralized SaharaTyre Vapi shop details.
- * Override via EXPO_PUBLIC_SHOP_* environment variables or update placeholders below.
- */
-export const SHOP_CONFIG = {
-  name: "SaharaTyre",
-  city: "Vapi, Gujarat",
-  /** Digits only with country code (can be overridden via EXPO_PUBLIC_SHOP_WHATSAPP_DIGITS). */
-  whatsappDigits:
-    env.shopWhatsAppDigits.replace(/\D/g, "") || "918320927182",
-  /** E.164 phone number for tel: links (can be overridden via EXPO_PUBLIC_SHOP_PHONE_DIGITS). */
-  phoneDigits: env.shopPhoneDigits || "+918320927182",
-  /** Human-readable phone number (can be overridden via EXPO_PUBLIC_SHOP_DISPLAY_PHONE). */
-  displayPhone: env.shopDisplayPhone || "+91 83209 27182",
-  /** Shop street address (can be overridden via EXPO_PUBLIC_SHOP_ADDRESS). */
-  address:
-    env.shopAddress ||
-    "Shop No 07, Amidhara Complex, Sahara Tyre, Char Rasta, near CNG Pump, Phase 1, GIDC, Vapi, Gujarat 396195",
-  /** Opening hours summary (can be overridden via EXPO_PUBLIC_SHOP_HOURS). */
-  hours:
-    env.shopHours ||
-    "Mon – Sat: 7:30 AM – 9:00 PM · Sun: 7:30 AM – 6:00 PM",
-  /**
-   * Structured opening hours in Asia/Kolkata (IST) for live Open/Closed status.
-   */
-  openingHours: {
-    timeZone: "Asia/Kolkata",
-    isPlaceholder: false,
-    monSat: {
-      daysLabel: "Mon – Sat",
-      openMinutes: 7 * 60 + 30, // 7:30 AM
-      closeMinutes: 21 * 60, // 9:00 PM
-      openLabel: "7:30 AM",
-      closeLabel: "9:00 PM",
-      rangeLabel: "7:30 AM – 9:00 PM",
-    },
-    sunday: {
-      daysLabel: "Sun",
-      isClosed: false,
-      openMinutes: 7 * 60 + 30, // 7:30 AM
-      closeMinutes: 18 * 60, // 6:00 PM
-      openLabel: "7:30 AM",
-      closeLabel: "6:00 PM",
-      rangeLabel: "7:30 AM – 6:00 PM",
-    },
-  },
-  /** Google Maps / Shop URL (can be overridden via EXPO_PUBLIC_SHOP_MAP_URL). */
-  mapUrl: env.shopMapUrl || "https://share.google/5EZf1xR2nxaHTDKNr",
-  /** Google Business review URL (can be overridden via EXPO_PUBLIC_SHOP_REVIEW_URL). */
-  googleReviewUrl:
-    env.shopReviewUrl || "https://g.page/r/CesxP4aUFF1iEBM/review",
-} as const;
-
-const IST_OFFSET_MINUTES = 5 * 60 + 30;
-
-function getKolkataDayAndMinutes(now: Date): {
-  dayOfWeek: number;
-  minutesSinceMidnight: number;
-} {
-  try {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: SHOP_CONFIG.openingHours.timeZone,
-      weekday: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }).formatToParts(now);
-
-    const weekdayStr = parts.find((p) => p.type === "weekday")?.value;
-    const hourStr = parts.find((p) => p.type === "hour")?.value;
-    const minuteStr = parts.find((p) => p.type === "minute")?.value;
-
-    const weekdayMap: Record<string, number> = {
-      Sun: 0,
-      Mon: 1,
-      Tue: 2,
-      Wed: 3,
-      Thu: 4,
-      Fri: 5,
-      Sat: 6,
-    };
-
-    if (
-      weekdayStr &&
-      weekdayStr in weekdayMap &&
-      hourStr !== undefined &&
-      minuteStr !== undefined
-    ) {
-      const hour = Number(hourStr) % 24;
-      const minute = Number(minuteStr);
-      if (Number.isFinite(hour) && Number.isFinite(minute)) {
-        return {
-          dayOfWeek: weekdayMap[weekdayStr],
-          minutesSinceMidnight: hour * 60 + minute,
-        };
-      }
-    }
-  } catch {
-    // Fall back to fixed UTC+05:30 offset (India has no DST).
-  }
-
-  const istDate = new Date(now.getTime() + IST_OFFSET_MINUTES * 60_000);
-  return {
-    dayOfWeek: istDate.getUTCDay(),
-    minutesSinceMidnight: istDate.getUTCHours() * 60 + istDate.getUTCMinutes(),
-  };
-}
-
-export function getShopOpenStatus(now: Date = new Date()): ShopOpenStatus {
-  const { monSat, sunday } = SHOP_CONFIG.openingHours;
-  const { dayOfWeek, minutesSinceMidnight } = getKolkataDayAndMinutes(now);
-
-  const isSunday = dayOfWeek === 0;
-  const todaySchedule = isSunday ? sunday : monSat;
-  const isOpen =
-    !(isSunday && sunday.isClosed) &&
-    minutesSinceMidnight >= todaySchedule.openMinutes &&
-    minutesSinceMidnight < todaySchedule.closeMinutes;
-
-  if (isOpen) {
-    return {
-      isOpen: true,
-      label: `Open now · Closes ${todaySchedule.closeLabel}`,
-    };
-  }
-
-  const nextOpenLabel =
-    isSunday && minutesSinceMidnight >= sunday.closeMinutes
-      ? monSat.openLabel
-      : todaySchedule.openLabel;
-
-  return {
-    isOpen: false,
-    label: `Closed · Opens ${nextOpenLabel}`,
-  };
-}
-
-export const INQUIRY_WHATSAPP_DIGITS = SHOP_CONFIG.whatsappDigits;
-export const INQUIRY_DISPLAY_PHONE = SHOP_CONFIG.displayPhone;
+export type { ShopOpenStatus };
 
 export const VAPI_AREAS: VapiArea[] = [
   "Chala",
@@ -165,7 +27,194 @@ export const FREE_FITTING_TYRE_THRESHOLD = 2;
 
 /**
  * Quiet helper line shown above the Bag screen WhatsApp CTA.
- * Confirm with shop owner whether to keep "or on delivery".
  */
 export const BAG_PAYMENT_NOTE =
   "No online payment. Pay at our Vapi shop or on delivery.";
+
+/**
+ * Bundled fallback SaharaTyre Vapi shop details.
+ * Overridable at build time via EXPO_PUBLIC_SHOP_* and dynamically at runtime
+ * via `GET /api/shop/config`.
+ */
+export const DEFAULT_SHOP_CONFIG: ShopConfig = {
+  name: "SaharaTyre",
+  city: "Vapi, Gujarat",
+  whatsappDigits: env.shopWhatsAppDigits.replace(/\D/g, "") || "918320927182",
+  phoneDigits: env.shopPhoneDigits || "+918320927182",
+  displayPhone: env.shopDisplayPhone || "+91 83209 27182",
+  address:
+    env.shopAddress ||
+    "Shop No 07, Amidhara Complex, Sahara Tyre, Char Rasta, near CNG Pump, Phase 1, GIDC, Vapi, Gujarat 396195",
+  mapUrl: env.shopMapUrl || "https://share.google/5EZf1xR2nxaHTDKNr",
+  googleReviewUrl:
+    env.shopReviewUrl || "https://g.page/r/CesxP4aUFF1iEBM/review",
+  openingHours: {
+    timeZone: "Asia/Kolkata",
+    summary:
+      env.shopHours ||
+      "Mon – Sat: 7:30 AM – 9:00 PM · Sun: 7:30 AM – 6:00 PM",
+    isPlaceholder: false,
+    monSat: {
+      daysLabel: "Mon – Sat",
+      isClosed: false,
+      openMinutes: 7 * 60 + 30,
+      closeMinutes: 21 * 60,
+      openLabel: "7:30 AM",
+      closeLabel: "9:00 PM",
+      rangeLabel: "7:30 AM – 9:00 PM",
+    },
+    sunday: {
+      daysLabel: "Sun",
+      isClosed: false,
+      openMinutes: 7 * 60 + 30,
+      closeMinutes: 18 * 60,
+      openLabel: "7:30 AM",
+      closeLabel: "6:00 PM",
+      rangeLabel: "7:30 AM – 6:00 PM",
+    },
+    holidayOverrides: [],
+  },
+  serviceAreas: [...VAPI_AREAS],
+  perks: {
+    defaultFittingFeeInr: DEFAULT_FITTING_FEE_INR,
+    freeFittingTyreThreshold: FREE_FITTING_TYRE_THRESHOLD,
+  },
+  copy: {
+    bagPaymentNote: BAG_PAYMENT_NOTE,
+  },
+};
+
+/** Backwards-compatible alias for bundled defaults. */
+export const SHOP_CONFIG = DEFAULT_SHOP_CONFIG;
+
+export const INQUIRY_WHATSAPP_DIGITS = DEFAULT_SHOP_CONFIG.whatsappDigits;
+export const INQUIRY_DISPLAY_PHONE = DEFAULT_SHOP_CONFIG.displayPhone;
+
+const IST_OFFSET_MINUTES = 5 * 60 + 30;
+
+function getKolkataDateParts(
+  now: Date,
+  timeZone: string
+): {
+  dayOfWeek: number;
+  minutesSinceMidnight: number;
+  isoDate: string;
+} {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(now);
+
+    const year = parts.find((p) => p.type === "year")?.value;
+    const month = parts.find((p) => p.type === "month")?.value;
+    const day = parts.find((p) => p.type === "day")?.value;
+    const weekdayStr = parts.find((p) => p.type === "weekday")?.value;
+    const hourStr = parts.find((p) => p.type === "hour")?.value;
+    const minuteStr = parts.find((p) => p.type === "minute")?.value;
+
+    const weekdayMap: Record<string, number> = {
+      Sun: 0,
+      Mon: 1,
+      Tue: 2,
+      Wed: 3,
+      Thu: 4,
+      Fri: 5,
+      Sat: 6,
+    };
+
+    if (
+      year &&
+      month &&
+      day &&
+      weekdayStr &&
+      weekdayStr in weekdayMap &&
+      hourStr !== undefined &&
+      minuteStr !== undefined
+    ) {
+      const hour = Number(hourStr) % 24;
+      const minute = Number(minuteStr);
+      if (Number.isFinite(hour) && Number.isFinite(minute)) {
+        return {
+          dayOfWeek: weekdayMap[weekdayStr],
+          minutesSinceMidnight: hour * 60 + minute,
+          isoDate: `${year}-${month}-${day}`,
+        };
+      }
+    }
+  } catch {
+    // Fall back to fixed UTC+05:30 offset (India has no DST).
+  }
+
+  const istDate = new Date(now.getTime() + IST_OFFSET_MINUTES * 60_000);
+  const y = istDate.getUTCFullYear();
+  const m = String(istDate.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(istDate.getUTCDate()).padStart(2, "0");
+  return {
+    dayOfWeek: istDate.getUTCDay(),
+    minutesSinceMidnight: istDate.getUTCHours() * 60 + istDate.getUTCMinutes(),
+    isoDate: `${y}-${m}-${d}`,
+  };
+}
+
+export function getShopOpenStatus(
+  now: Date = new Date(),
+  openingHours: ShopOpeningHours = DEFAULT_SHOP_CONFIG.openingHours
+): ShopOpenStatus {
+  const { monSat, sunday, holidayOverrides } = openingHours;
+  const { dayOfWeek, minutesSinceMidnight, isoDate } = getKolkataDateParts(
+    now,
+    openingHours.timeZone || "Asia/Kolkata"
+  );
+
+  const holiday = holidayOverrides?.find((item) => item.date === isoDate);
+  if (holiday?.isClosed) {
+    return {
+      isOpen: false,
+      label: holiday.label ? `Closed · ${holiday.label}` : "Closed today",
+      reason: "holiday",
+    };
+  }
+
+  const isSunday = dayOfWeek === 0;
+  const todaySchedule = isSunday ? sunday : monSat;
+  const openMinutes = holiday?.openMinutes ?? todaySchedule.openMinutes;
+  const closeMinutes = holiday?.closeMinutes ?? todaySchedule.closeMinutes;
+  const closeLabel = holiday?.closeLabel ?? todaySchedule.closeLabel;
+
+  if (todaySchedule.isClosed) {
+    return {
+      isOpen: false,
+      label: `Closed · Opens ${monSat.openLabel}`,
+      reason: "scheduled_closed",
+    };
+  }
+
+  const isOpen =
+    minutesSinceMidnight >= openMinutes && minutesSinceMidnight < closeMinutes;
+
+  if (isOpen) {
+    return {
+      isOpen: true,
+      label: `Open now · Closes ${closeLabel}`,
+      reason: null,
+    };
+  }
+
+  const nextOpenLabel =
+    isSunday && minutesSinceMidnight >= closeMinutes
+      ? monSat.openLabel
+      : (holiday?.openLabel ?? todaySchedule.openLabel);
+
+  return {
+    isOpen: false,
+    label: `Closed · Opens ${nextOpenLabel}`,
+    reason: "outside_hours",
+  };
+}

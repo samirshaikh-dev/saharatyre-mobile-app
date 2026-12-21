@@ -18,10 +18,12 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import {
   getShopOpenStatus,
-  SHOP_CONFIG,
   type ShopOpenStatus,
 } from "@/constants/shop";
 import { useTheme } from "@/hooks";
+import { logQuoteInquiry } from "@/services/inquiryApi";
+import { fetchShopStatus } from "@/services/shopApi";
+import { useShopConfig } from "@/store";
 import { useOptionalScrollTabBar } from "@/store/ScrollTabBarContext";
 import {
   radius,
@@ -143,26 +145,39 @@ function TyreSidewallIllustration() {
 
 export function ShopScreen() {
   const { colors } = useTheme();
+  const { shopConfig } = useShopConfig();
   const insets = useSafeAreaInsets();
   const scrollTabBar = useOptionalScrollTabBar();
   const [actionError, setActionError] = useState<string | null>(null);
   const [openStatus, setOpenStatus] = useState<ShopOpenStatus>(() =>
-    getShopOpenStatus()
+    getShopOpenStatus(new Date(), shopConfig.openingHours)
   );
 
   const addressLines = useMemo(
-    () => formatAddressLines(SHOP_CONFIG.address),
-    []
+    () => formatAddressLines(shopConfig.address),
+    [shopConfig.address]
   );
 
   useFocusEffect(
     useCallback(() => {
-      setOpenStatus(getShopOpenStatus());
-      const interval = setInterval(() => {
-        setOpenStatus(getShopOpenStatus());
-      }, 60_000);
-      return () => clearInterval(interval);
-    }, [])
+      let active = true;
+
+      const syncStatus = () => {
+        setOpenStatus(getShopOpenStatus(new Date(), shopConfig.openingHours));
+        void fetchShopStatus().then((live) => {
+          if (active && live) {
+            setOpenStatus(live);
+          }
+        });
+      };
+
+      syncStatus();
+      const interval = setInterval(syncStatus, 60_000);
+      return () => {
+        active = false;
+        clearInterval(interval);
+      };
+    }, [shopConfig.openingHours])
   );
 
   const openExternal = async (url: string, fallbackMessage: string) => {
@@ -176,59 +191,63 @@ export function ShopScreen() {
 
   const handleCall = () => {
     void openExternal(
-      `tel:${SHOP_CONFIG.phoneDigits}`,
-      `Could not start a phone call. Dial ${SHOP_CONFIG.displayPhone}.`
+      `tel:${shopConfig.phoneDigits}`,
+      `Could not start a phone call. Dial ${shopConfig.displayPhone}.`
     );
   };
 
   const handleWhatsApp = () => {
     const greeting = encodeURIComponent(
-      `Hi ${SHOP_CONFIG.name} Vapi, I have a question about 2-wheeler tyres.`
+      `Hi ${shopConfig.name} Vapi, I have a question about 2-wheeler tyres.`
     );
     void openExternal(
-      `https://wa.me/${SHOP_CONFIG.whatsappDigits}?text=${greeting}`,
-      `Could not open WhatsApp. Message ${SHOP_CONFIG.displayPhone}.`
+      `https://wa.me/${shopConfig.whatsappDigits}?text=${greeting}`,
+      `Could not open WhatsApp. Message ${shopConfig.displayPhone}.`
     );
   };
 
   const handleSendSizePhoto = () => {
+    logQuoteInquiry({
+      type: "size_help",
+      sourceScreen: "shop_screen",
+    });
     const message = encodeURIComponent(
-      `Hi ${SHOP_CONFIG.name} Vapi, I couldn't find my tyre size. I'm sending a photo of my tyre sidewall — please help check the right tyre and price.`
+      `Hi ${shopConfig.name} Vapi, I couldn't find my tyre size. I'm sending a photo of my tyre sidewall — please help check the right tyre and price.`
     );
     void openExternal(
-      `https://wa.me/${SHOP_CONFIG.whatsappDigits}?text=${message}`,
-      `Could not open WhatsApp. Send your tyre photo to ${SHOP_CONFIG.displayPhone}.`
+      `https://wa.me/${shopConfig.whatsappDigits}?text=${message}`,
+      `Could not open WhatsApp. Send your tyre photo to ${shopConfig.displayPhone}.`
     );
   };
 
   const handleDirections = () => {
     void openExternal(
-      SHOP_CONFIG.mapUrl,
-      `Could not open Maps. Search "${SHOP_CONFIG.name}, ${SHOP_CONFIG.city}".`
+      shopConfig.mapUrl,
+      `Could not open Maps. Search "${shopConfig.name}, ${shopConfig.city}".`
     );
   };
 
   const handleRateOnGoogle = () => {
     void openExternal(
-      SHOP_CONFIG.googleReviewUrl,
-      `Could not open Google Reviews. Search "${SHOP_CONFIG.name}, ${SHOP_CONFIG.city}" on Google.`
+      shopConfig.googleReviewUrl,
+      `Could not open Google Reviews. Search "${shopConfig.name}, ${shopConfig.city}" on Google.`
     );
   };
 
   const handleShareShop = async () => {
     setActionError(null);
     const shareMessage = [
-      `${SHOP_CONFIG.name} — ${SHOP_CONFIG.city}`,
+      `${shopConfig.name} — ${shopConfig.city}`,
       `2-Wheeler Tyres (Bike & Scooty)`,
-      `Address: ${SHOP_CONFIG.address}`,
-      `Hours: ${SHOP_CONFIG.openingHours.monSat.daysLabel} ${SHOP_CONFIG.openingHours.monSat.rangeLabel} · ${SHOP_CONFIG.openingHours.sunday.daysLabel}: ${SHOP_CONFIG.openingHours.sunday.rangeLabel}`,
-      `Phone / WhatsApp: ${SHOP_CONFIG.displayPhone}`,
-      `Directions: ${SHOP_CONFIG.mapUrl}`,
+      `Address: ${shopConfig.address}`,
+      `Hours: ${shopConfig.openingHours.monSat.daysLabel} ${shopConfig.openingHours.monSat.rangeLabel} · ${shopConfig.openingHours.sunday.daysLabel}: ${shopConfig.openingHours.sunday.rangeLabel}`,
+      `Phone / WhatsApp: ${shopConfig.displayPhone}`,
+      `Directions: ${shopConfig.mapUrl}`,
     ].join("\n");
 
     try {
       await Share.share({
-        title: `${SHOP_CONFIG.name}, ${SHOP_CONFIG.city}`,
+        title: `${shopConfig.name}, ${shopConfig.city}`,
         message: shareMessage,
       });
     } catch {
@@ -266,7 +285,7 @@ export function ShopScreen() {
             <PressableScale
               onPress={handleCall}
               accessibilityRole="button"
-              accessibilityLabel={`Call ${SHOP_CONFIG.name} at ${SHOP_CONFIG.displayPhone}`}
+              accessibilityLabel={`Call ${shopConfig.name} at ${shopConfig.displayPhone}`}
               style={[
                 styles.callBtn,
                 {
@@ -294,7 +313,7 @@ export function ShopScreen() {
                   ]}
                   numberOfLines={1}
                 >
-                  {SHOP_CONFIG.displayPhone}
+                  {shopConfig.displayPhone}
                 </Text>
               </View>
             </PressableScale>
@@ -483,7 +502,7 @@ export function ShopScreen() {
                 style={[styles.sectionLabel, { color: colors.textSecondary }]}
               >
                 Opening Hours
-                {SHOP_CONFIG.openingHours.isPlaceholder ? " (Placeholder)" : ""}
+                {shopConfig.openingHours.isPlaceholder ? " (Placeholder)" : ""}
               </Text>
               <View style={styles.hoursTable}>
                 <View style={styles.hoursLine}>
@@ -491,19 +510,29 @@ export function ShopScreen() {
                     style={[
                       typography.bodyMedium,
                       styles.hoursDay,
-                      { color: colors.text },
+                      {
+                        color: shopConfig.openingHours.monSat.isClosed
+                          ? colors.textMuted
+                          : colors.text,
+                      },
                     ]}
                   >
-                    {SHOP_CONFIG.openingHours.monSat.daysLabel}
+                    {shopConfig.openingHours.monSat.daysLabel}
                   </Text>
                   <Text
                     style={[
                       typography.bodyMedium,
                       tabularNums,
-                      { color: colors.text },
+                      {
+                        color: shopConfig.openingHours.monSat.isClosed
+                          ? colors.textMuted
+                          : colors.text,
+                      },
                     ]}
                   >
-                    {SHOP_CONFIG.openingHours.monSat.rangeLabel}
+                    {shopConfig.openingHours.monSat.isClosed
+                      ? "Closed"
+                      : shopConfig.openingHours.monSat.rangeLabel}
                   </Text>
                 </View>
                 <View style={styles.hoursLine}>
@@ -512,26 +541,28 @@ export function ShopScreen() {
                       typography.bodyMedium,
                       styles.hoursDay,
                       {
-                        color: SHOP_CONFIG.openingHours.sunday.isClosed
+                        color: shopConfig.openingHours.sunday.isClosed
                           ? colors.textMuted
                           : colors.text,
                       },
                     ]}
                   >
-                    {SHOP_CONFIG.openingHours.sunday.daysLabel}
+                    {shopConfig.openingHours.sunday.daysLabel}
                   </Text>
                   <Text
                     style={[
                       typography.bodyMedium,
                       tabularNums,
                       {
-                        color: SHOP_CONFIG.openingHours.sunday.isClosed
+                        color: shopConfig.openingHours.sunday.isClosed
                           ? colors.textMuted
                           : colors.text,
                       },
                     ]}
                   >
-                    {SHOP_CONFIG.openingHours.sunday.rangeLabel}
+                    {shopConfig.openingHours.sunday.isClosed
+                      ? "Closed"
+                      : shopConfig.openingHours.sunday.rangeLabel}
                   </Text>
                 </View>
               </View>

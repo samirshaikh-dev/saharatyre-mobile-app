@@ -9,8 +9,8 @@ import Animated, {
 
 import { AppIcon } from "@/components/ui/AppIcon";
 import { PressableScale } from "@/components/ui/PressableScale";
-import { VAPI_AREAS } from "@/constants/shop";
 import { useMotionEnabled, useTheme } from "@/hooks";
+import { useShopConfig } from "@/store";
 import { motion, radius, spacing, touchTarget, typography } from "@/theme";
 import type { VapiArea } from "@/types/tyre";
 
@@ -80,6 +80,7 @@ export function VapiAreaChips({
   onSelectArea,
 }: VapiAreaChipsProps) {
   const { colors } = useTheme();
+  const { shopConfig } = useShopConfig();
 
   return (
     <View style={styles.section}>
@@ -97,7 +98,7 @@ export function VapiAreaChips({
       </View>
 
       <View style={styles.chipsRow}>
-        {VAPI_AREAS.map((area) => {
+        {shopConfig.serviceAreas.map((area) => {
           const isSelected = selectedArea === area;
           return (
             <AreaChip

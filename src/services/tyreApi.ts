@@ -1,10 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { env } from "@/config/env";
-import { VAPI_AREAS } from "@/constants/shop";
 import { SEED_TYRES } from "@/data/seedTyres";
-import { apiRequest } from "@/services/api/client";
+import { ApiError, apiFetch, hasApiBaseUrl } from "@/services/api/client";
 import type {
+  CatalogMeta,
   CustomerOrderDetails,
   FetchTyresResult,
   InquiryItem,
@@ -21,9 +20,13 @@ const LAST_PICK_FILTER_KEY = "saharatyre:v1:last_pick_filter";
 const INQUIRY_STATE_KEY = "saharatyre:v1:inquiry_state";
 const CUSTOMER_DETAILS_KEY = "saharatyre:v1:customer_details";
 
+const MAX_CATALOG_PAGES = 10;
+const CATALOG_PAGE_LIMIT = 50;
+
 interface CachedTyresPayload {
   tyres: Tyre[];
   cachedAt: string;
+  etag?: string | null;
 }
 
 export interface PersistedInquiryState {
@@ -34,9 +37,15 @@ export interface PersistedInquiryState {
 interface ApiTyresEnvelope {
   data?: unknown[];
   tyres?: unknown[];
+  meta?: Partial<CatalogMeta>;
 }
 
-function sanitizeTyre(raw: unknown): Tyre | null {
+export type FetchTyreByIdResult =
+  | { status: "ok"; tyre: Tyre }
+  | { status: "not_found" }
+  | { status: "error" };
+
+export function sanitizeTyre(raw: unknown): Tyre | null {
   if (!raw || typeof raw !== "object") return null;
   const record = raw as Record<string, unknown>;
 
@@ -68,7 +77,11 @@ function sanitizeTyre(raw: unknown): Tyre | null {
       ? Math.round(rawMrp)
       : null;
 
-  const condition: TyreCondition = record.condition === "used" ? "used" : "new";
+  const condition: TyreCondition =
+    record.condition === "used" || record.condition === "remold"
+      ? record.condition
+      : "new";
+
   const position: TyrePosition =
     record.position === "front" ||
     record.position === "rear" ||
@@ -113,17 +126,26 @@ function sanitizeTyre(raw: unknown): Tyre | null {
       record.specs && typeof record.specs === "object"
         ? (record.specs as Tyre["specs"])
         : undefined,
+    updatedAt:
+      typeof record.updatedAt === "string" ? record.updatedAt : undefined,
   };
 }
 
-function normalizeApiTyres(payload: unknown[] | ApiTyresEnvelope): Tyre[] {
+function extractApiTyreList(payload: unknown[] | ApiTyresEnvelope | null): {
+  tyres: Tyre[];
+  hasNext: boolean;
+} {
+  if (!payload) return { tyres: [], hasNext: false };
   const list = Array.isArray(payload)
     ? payload
     : (payload.tyres ?? payload.data ?? []);
+  const hasNext =
+    !Array.isArray(payload) && Boolean(payload.meta?.hasNext);
 
-  return list
-    .map(sanitizeTyre)
-    .filter((item): item is Tyre => item !== null);
+  return {
+    tyres: list.map(sanitizeTyre).filter((item): item is Tyre => item !== null),
+    hasNext,
+  };
 }
 
 async function readCachedTyres(): Promise<CachedTyresPayload | null> {
@@ -136,15 +158,22 @@ async function readCachedTyres(): Promise<CachedTyresPayload | null> {
       .map(sanitizeTyre)
       .filter((item): item is Tyre => item !== null);
     if (sanitized.length === 0) return null;
-    return { tyres: sanitized, cachedAt: parsed.cachedAt };
+    return {
+      tyres: sanitized,
+      cachedAt: parsed.cachedAt,
+      etag: typeof parsed.etag === "string" ? parsed.etag : null,
+    };
   } catch {
     return null;
   }
 }
 
-async function writeCachedTyres(tyres: Tyre[]): Promise<string> {
+async function writeCachedTyres(
+  tyres: Tyre[],
+  etag: string | null = null
+): Promise<string> {
   const cachedAt = new Date().toISOString();
-  const payload: CachedTyresPayload = { tyres, cachedAt };
+  const payload: CachedTyresPayload = { tyres, cachedAt, etag };
   try {
     await AsyncStorage.setItem(TYRES_CACHE_KEY, JSON.stringify(payload));
   } catch {
@@ -154,36 +183,63 @@ async function writeCachedTyres(tyres: Tyre[]): Promise<string> {
 }
 
 /**
- * Fetches Bike & Scooty tyres from the Next.js API (`GET /api/tyres?vehicleType=bike,scooty`),
- * caches successful responses in AsyncStorage, and falls back to cached or seeded Vapi prices
- * when offline or when `EXPO_PUBLIC_API_URL` is not configured yet.
+ * Fetches Bike & Scooty tyres (`GET /api/tyres?vehicleType=bike,scooty&limit=50`)
+ * with ETag/304 caching and pagination, caches successful responses in AsyncStorage,
+ * and falls back to cached or seeded Vapi prices when offline.
  */
 export async function fetchTyres(): Promise<FetchTyresResult> {
-  const hasApiBase = env.apiUrl.trim().length > 0;
+  const cached = await readCachedTyres();
 
-  if (hasApiBase) {
+  if (hasApiBaseUrl()) {
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
-      try {
-        const response = await apiRequest<unknown[] | ApiTyresEnvelope>(
-          "/api/tyres?vehicleType=bike,scooty",
-          { signal: controller.signal }
-        );
-        const normalized = normalizeApiTyres(response);
-        if (normalized.length > 0) {
-          const cachedAt = await writeCachedTyres(normalized);
-          return { tyres: normalized, source: "api", cachedAt };
+      const firstPage = await apiFetch<unknown[] | ApiTyresEnvelope>(
+        `/api/tyres?vehicleType=bike,scooty&limit=${CATALOG_PAGE_LIMIT}&page=1`,
+        {
+          timeoutMs: 6000,
+          headers: cached?.etag ? { "If-None-Match": cached.etag } : undefined,
         }
-      } finally {
-        clearTimeout(timeoutId);
+      );
+
+      if (firstPage.status === 304 && cached) {
+        const cachedAt = await writeCachedTyres(
+          cached.tyres,
+          firstPage.etag ?? cached.etag ?? null
+        );
+        return { tyres: cached.tyres, source: "api", cachedAt };
+      }
+
+      const firstExtracted = extractApiTyreList(firstPage.data);
+      const allTyres: Tyre[] = [...firstExtracted.tyres];
+      let hasNext = firstExtracted.hasNext;
+      let page = 2;
+
+      while (hasNext && page <= MAX_CATALOG_PAGES) {
+        const nextPage = await apiFetch<unknown[] | ApiTyresEnvelope>(
+          `/api/tyres?vehicleType=bike,scooty&limit=${CATALOG_PAGE_LIMIT}&page=${page}`,
+          { timeoutMs: 6000 }
+        );
+        const extracted = extractApiTyreList(nextPage.data);
+        if (extracted.tyres.length === 0) break;
+        allTyres.push(...extracted.tyres);
+        hasNext = extracted.hasNext;
+        page += 1;
+      }
+
+      if (allTyres.length > 0) {
+        const deduped = Array.from(
+          new Map(allTyres.map((tyre) => [tyre.id, tyre])).values()
+        );
+        const cachedAt = await writeCachedTyres(
+          deduped,
+          page === 2 ? firstPage.etag : null
+        );
+        return { tyres: deduped, source: "api", cachedAt };
       }
     } catch {
       // Network offline or API unreachable -> fall through to AsyncStorage cache.
     }
   }
 
-  const cached = await readCachedTyres();
   if (cached) {
     return {
       tyres: cached.tyres,
@@ -192,12 +248,46 @@ export async function fetchTyres(): Promise<FetchTyresResult> {
     };
   }
 
-  const seededAt = await writeCachedTyres(SEED_TYRES);
+  const seededAt = await writeCachedTyres(SEED_TYRES, null);
   return {
     tyres: SEED_TYRES,
     source: "seed",
     cachedAt: seededAt,
   };
+}
+
+/**
+ * Fetches latest price, stock, fitting fee, and specs for a single tyre (`GET /api/tyres/:id`).
+ */
+export async function fetchTyreById(
+  id: string,
+  signal?: AbortSignal
+): Promise<FetchTyreByIdResult> {
+  if (!hasApiBaseUrl() || !id.trim()) {
+    return { status: "error" };
+  }
+
+  try {
+    const response = await apiFetch<{ data?: unknown }>(
+      `/api/tyres/${encodeURIComponent(id.trim())}`,
+      { timeoutMs: 4000, signal }
+    );
+    const raw =
+      response.data &&
+      typeof response.data === "object" &&
+      "data" in response.data
+        ? response.data.data
+        : response.data;
+
+    const tyre = sanitizeTyre(raw);
+    if (!tyre) return { status: "error" };
+    return { status: "ok", tyre };
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) {
+      return { status: "not_found" };
+    }
+    return { status: "error" };
+  }
 }
 
 export async function getLastVehicleFilter(): Promise<VehicleFilter | null> {
@@ -248,9 +338,8 @@ export async function getSavedInquiryState(): Promise<PersistedInquiryState | nu
       : [];
 
     const area: VapiArea | null =
-      typeof parsed.area === "string" &&
-      (VAPI_AREAS as string[]).includes(parsed.area)
-        ? (parsed.area as VapiArea)
+      typeof parsed.area === "string" && parsed.area.trim().length > 0
+        ? parsed.area.trim()
         : null;
 
     return { items, area };
@@ -276,9 +365,8 @@ export async function getSavedCustomerDetails(): Promise<CustomerOrderDetails | 
     const parsed = JSON.parse(raw) as Partial<CustomerOrderDetails>;
 
     const area: VapiArea | null =
-      typeof parsed.area === "string" &&
-      (VAPI_AREAS as string[]).includes(parsed.area)
-        ? (parsed.area as VapiArea)
+      typeof parsed.area === "string" && parsed.area.trim().length > 0
+        ? parsed.area.trim()
         : null;
 
     const paymentMethod: PaymentMethod | null =

@@ -23,8 +23,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon, type AppIconName } from "@/components/ui/AppIcon";
 import { PressableScale } from "@/components/ui/PressableScale";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
-import { VAPI_AREAS } from "@/constants/shop";
 import { useMotionEnabled, useTheme } from "@/hooks";
+import { useShopConfig } from "@/store";
 import {
   motion,
   radius,
@@ -221,8 +221,10 @@ function OrderDetailsSheetInner({
   onConfirm,
 }: Omit<OrderDetailsSheetProps, "visible">) {
   const { colors } = useTheme();
+  const { shopConfig } = useShopConfig();
   const motionEnabled = useMotionEnabled();
   const insets = useSafeAreaInsets();
+  const serviceAreas = shopConfig.serviceAreas;
 
   const [area, setArea] = useState<VapiArea | null>(initialDetails.area);
   const [address, setAddress] = useState(initialDetails.address);
@@ -348,7 +350,7 @@ function OrderDetailsSheetInner({
                   Where should we reach you?
                 </Text>
                 <View style={styles.chipsRow}>
-                  {VAPI_AREAS.map((option) => (
+                  {serviceAreas.map((option) => (
                     <AreaChip
                       key={option}
                       area={option}
@@ -372,6 +374,7 @@ function OrderDetailsSheetInner({
                   placeholderTextColor={colors.textMuted}
                   multiline
                   numberOfLines={3}
+                  maxLength={500}
                   textAlignVertical="top"
                   accessibilityLabel="Full address"
                   style={[
@@ -408,6 +411,7 @@ function OrderDetailsSheetInner({
                   placeholder="Your name (optional)"
                   placeholderTextColor={colors.textMuted}
                   autoCapitalize="words"
+                  maxLength={100}
                   returnKeyType="done"
                   accessibilityLabel="Your name (optional)"
                   style={[
