@@ -10,6 +10,7 @@ export const motion = {
     tap: 120,
     entrance: 220,
     exit: 180,
+    segmented: 280,
     handoff: 150,
     shimmer: 950,
   },

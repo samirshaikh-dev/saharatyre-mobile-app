@@ -9,13 +9,13 @@ import {
   type LayoutChangeEvent,
 } from "react-native";
 import Animated, {
+  Easing,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
+  withTiming,
 } from "react-native-reanimated";
 
 import { AppIcon, type AppIconName } from "@/components/ui/AppIcon";
-import { PressableScale } from "@/components/ui/PressableScale";
 import { useMotionEnabled, useTheme } from "@/hooks";
 import {
   haptics,
@@ -43,7 +43,7 @@ export interface SegmentedToggleProps<T extends string = string> {
 const TRACK_PADDING = 4;
 
 /**
- * Reusable segmented control for 2-4 options with an animated sliding terracotta thumb.
+ * Reusable segmented control for 2-4 options with a smooth, eased sliding thumb.
  * Automatically falls back to a horizontally scrolling chip row when given 5+ options.
  */
 export function SegmentedToggle<T extends string>({
@@ -64,7 +64,10 @@ export function SegmentedToggle<T extends string>({
   useEffect(() => {
     thumbIndex.set(
       motionEnabled
-        ? withSpring(activeIndex, motion.spring.press)
+        ? withTiming(activeIndex, {
+            duration: motion.duration.segmented,
+            easing: Easing.out(Easing.cubic),
+          })
         : activeIndex
     );
   }, [activeIndex, motionEnabled, thumbIndex]);
@@ -110,7 +113,7 @@ export function SegmentedToggle<T extends string>({
               : option.label);
 
           return (
-            <PressableScale
+            <Pressable
               key={option.value}
               onPress={() => handleSelect(option.value)}
               accessibilityRole="tab"
@@ -161,7 +164,7 @@ export function SegmentedToggle<T extends string>({
                   {option.count}
                 </Text>
               ) : null}
-            </PressableScale>
+            </Pressable>
           );
         })}
       </ScrollView>
