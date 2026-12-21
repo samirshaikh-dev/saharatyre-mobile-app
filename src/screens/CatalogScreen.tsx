@@ -41,7 +41,7 @@ export function CatalogScreen() {
     rememberVehicleFilter,
   } = useInquiry();
 
-  const { tyres, loading, refreshing, refresh } = useTyres();
+  const { tyres, error, loading, refreshing, refresh } = useTyres();
   const [selectedFilter, setSelectedFilter] = useState<VehicleFilter | null>(
     null
   );
@@ -220,6 +220,43 @@ export function CatalogScreen() {
           ListEmptyComponent={
             loading ? (
               <TyreCardSkeletonList count={5} />
+            ) : error && tyres.length === 0 ? (
+              <View style={styles.emptyWrap}>
+                <AppIcon
+                  name="wifi-off"
+                  size={42}
+                  color={colors.textMuted}
+                />
+                <Text
+                  style={[
+                    typography.bodyMedium,
+                    styles.emptyTitle,
+                    { color: colors.text },
+                  ]}
+                >
+                  {error}
+                </Text>
+                <PressableScale
+                  onPress={() => void refresh()}
+                  accessibilityRole="button"
+                  style={[
+                    styles.clearSearchBtn,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      typography.caption,
+                      { color: colors.primaryText, fontWeight: "700" },
+                    ]}
+                  >
+                    Try again
+                  </Text>
+                </PressableScale>
+              </View>
             ) : (
               <View style={styles.emptyWrap}>
                 <AppIcon name="tire" size={42} color={colors.textMuted} />
@@ -308,7 +345,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: spacing.xxl,
+    paddingHorizontal: spacing.lg,
     gap: spacing.sm,
+  },
+  emptyTitle: {
+    textAlign: "center",
   },
   clearSearchBtn: {
     marginTop: spacing.xs,

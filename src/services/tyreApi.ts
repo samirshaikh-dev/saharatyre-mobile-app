@@ -1,6 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { SEED_TYRES } from "@/data/seedTyres";
 import { ApiError, apiFetch, hasApiBaseUrl } from "@/services/api/client";
 import type {
   CatalogMeta,
@@ -185,7 +184,7 @@ async function writeCachedTyres(
 /**
  * Fetches Bike & Scooty tyres (`GET /api/tyres?vehicleType=bike,scooty&limit=50`)
  * with ETag/304 caching and pagination, caches successful responses in AsyncStorage,
- * and falls back to cached or seeded Vapi prices when offline.
+ * and falls back to cached tyres when offline.
  */
 export async function fetchTyres(): Promise<FetchTyresResult> {
   const cached = await readCachedTyres();
@@ -205,7 +204,7 @@ export async function fetchTyres(): Promise<FetchTyresResult> {
           cached.tyres,
           firstPage.etag ?? cached.etag ?? null
         );
-        return { tyres: cached.tyres, source: "api", cachedAt };
+        return { tyres: cached.tyres, source: "api", cachedAt, error: null };
       }
 
       const firstExtracted = extractApiTyreList(firstPage.data);
@@ -225,16 +224,14 @@ export async function fetchTyres(): Promise<FetchTyresResult> {
         page += 1;
       }
 
-      if (allTyres.length > 0) {
-        const deduped = Array.from(
-          new Map(allTyres.map((tyre) => [tyre.id, tyre])).values()
-        );
-        const cachedAt = await writeCachedTyres(
-          deduped,
-          page === 2 ? firstPage.etag : null
-        );
-        return { tyres: deduped, source: "api", cachedAt };
-      }
+      const deduped = Array.from(
+        new Map(allTyres.map((tyre) => [tyre.id, tyre])).values()
+      );
+      const cachedAt = await writeCachedTyres(
+        deduped,
+        page === 2 ? firstPage.etag : null
+      );
+      return { tyres: deduped, source: "api", cachedAt, error: null };
     } catch {
       // Network offline or API unreachable -> fall through to AsyncStorage cache.
     }
@@ -245,14 +242,17 @@ export async function fetchTyres(): Promise<FetchTyresResult> {
       tyres: cached.tyres,
       source: "cache",
       cachedAt: cached.cachedAt,
+      error: null,
     };
   }
 
-  const seededAt = await writeCachedTyres(SEED_TYRES, null);
   return {
-    tyres: SEED_TYRES,
-    source: "seed",
-    cachedAt: seededAt,
+    tyres: [],
+    source: "empty",
+    cachedAt: null,
+    error: hasApiBaseUrl()
+      ? "Could not reach the SaharaTyre catalog. Check your connection and try again."
+      : "Catalog API is not configured yet (EXPO_PUBLIC_API_URL).",
   };
 }
 

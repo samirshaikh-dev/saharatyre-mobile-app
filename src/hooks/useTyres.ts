@@ -6,8 +6,9 @@ import type { Tyre, TyreDataSource } from "@/types/tyre";
 
 export function useTyres() {
   const [tyres, setTyres] = useState<Tyre[]>([]);
-  const [dataSource, setDataSource] = useState<TyreDataSource>("seed");
+  const [dataSource, setDataSource] = useState<TyreDataSource>("empty");
   const [cachedAt, setCachedAt] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const appStateRef = useRef<string>(AppState.currentState ?? "active");
@@ -17,6 +18,7 @@ export function useTyres() {
     setTyres(result.tyres);
     setDataSource(result.source);
     setCachedAt(result.cachedAt);
+    setError(result.error ?? null);
   }, []);
 
   const refresh = useCallback(async () => {
@@ -37,6 +39,7 @@ export function useTyres() {
         setTyres(result.tyres);
         setDataSource(result.source);
         setCachedAt(result.cachedAt);
+        setError(result.error ?? null);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -64,5 +67,5 @@ export function useTyres() {
     };
   }, [loadTyres]);
 
-  return { tyres, dataSource, cachedAt, loading, refreshing, refresh };
+  return { tyres, dataSource, cachedAt, error, loading, refreshing, refresh };
 }

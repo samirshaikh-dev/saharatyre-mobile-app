@@ -58,7 +58,7 @@ export interface InquiryItem {
   includeFitting: boolean;
 }
 
-export type TyreDataSource = "api" | "cache" | "seed";
+export type TyreDataSource = "api" | "cache" | "empty";
 
 export interface CatalogMeta {
   page: number;
@@ -78,6 +78,7 @@ export interface FetchTyresResult {
   tyres: Tyre[];
   source: TyreDataSource;
   cachedAt: string | null;
+  error?: string | null;
 }
 
 export interface ShopHoursBlock {
