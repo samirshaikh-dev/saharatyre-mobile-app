@@ -1,3 +1,4 @@
+import * as Linking from "expo-linking";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -38,7 +39,12 @@ import {
   touchTarget,
   typography,
 } from "@/theme";
-import type { CustomerOrderDetails, InquiryItem, Tyre } from "@/types/tyre";
+import type {
+  CustomerOrderDetails,
+  InquiryItem,
+  Tyre,
+  VehicleType,
+} from "@/types/tyre";
 import { safeGoBack } from "@/utils/navigation";
 import { formatINR, openWhatsAppInquiry } from "@/utils/whatsapp";
 
@@ -68,6 +74,7 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
     addTyre,
     decrementTyre,
     updateCustomerDetails,
+    rememberVehicleFilter,
     reconcileBagWithValidation,
     restoreItems,
     clearBag,
@@ -184,6 +191,32 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
       return;
     }
     safeGoBack("/(tabs)");
+  };
+
+  const handleBrowseVehicle = (vehicle: VehicleType) => {
+    rememberVehicleFilter(vehicle);
+    if (isTabScreen) {
+      router.navigate("/(tabs)");
+      return;
+    }
+    safeGoBack("/(tabs)");
+  };
+
+  const handleHelpWhatsApp = () => {
+    setHandoffError(null);
+    const greeting = encodeURIComponent(
+      `Hi ${shopConfig.name} Vapi, I need help choosing the right tyre size.`
+    );
+    const url = `https://wa.me/${shopConfig.whatsappDigits}?text=${greeting}`;
+    void (async () => {
+      try {
+        await Linking.openURL(url);
+      } catch {
+        setHandoffError(
+          `Could not open WhatsApp. Message or call ${shopConfig.name} Vapi at ${shopConfig.displayPhone}.`
+        );
+      }
+    })();
   };
 
   const handleDockLayout = (event: LayoutChangeEvent) => {
@@ -313,6 +346,12 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
       ? `${tyreCountLabel} · ${formatINR(totals.estimatedTotal)}${totals.hasQuoteOnlyItems ? " + quote" : ""}`
       : `${tyreCountLabel} · Quote on WhatsApp`;
 
+  const rawFreeFittingThreshold = shopConfig.perks.freeFittingTyreThreshold;
+  const freeFittingThreshold =
+    typeof rawFreeFittingThreshold === "number" && rawFreeFittingThreshold > 0
+      ? rawFreeFittingThreshold
+      : 0;
+
   const tabBarClearance =
     isTabScreen && scrollTabBar && scrollTabBar.tabBarHeightPx > 0
       ? scrollTabBar.tabBarHeightPx
@@ -393,12 +432,40 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
         <View
           style={[
             styles.emptyState,
-            { paddingBottom: tabBarClearance + spacing.lg },
+            { paddingBottom: tabBarClearance + spacing.xxl + spacing.lg },
           ]}
         >
-          <AppIcon name="tire" size={56} color={colors.textMuted} />
+          {/* Bag + Tyre emblem */}
+          <View
+            accessible={false}
+            style={[
+              styles.emptyIconCircle,
+              {
+                backgroundColor: colors.accentSoft,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <AppIcon
+              name="shopping-outline"
+              size={36}
+              color={colors.primaryPressed}
+            />
+            <View
+              style={[
+                styles.emptyIconBadge,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.primary,
+                },
+              ]}
+            >
+              <AppIcon name="tire" size={16} color={colors.primaryPressed} />
+            </View>
+          </View>
+
           <Text style={[typography.title, { color: colors.text }]}>
-            No tyres selected yet
+            Your bag is empty
           </Text>
           <Text
             style={[
@@ -407,13 +474,109 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
               { color: colors.textSecondary },
             ]}
           >
-            Tap + Add on any Bike or Scooty tyre to build your Vapi order.
+            Add a tyre, then send your list on WhatsApp
           </Text>
-          <PrimaryButton
-            label="Browse 2W Tyres"
-            onPress={handleGoBack}
-            style={styles.browseBtn}
-          />
+
+          <View style={styles.emptyVehicleRow}>
+            <PressableScale
+              onPress={() => handleBrowseVehicle("bike")}
+              haptic="light"
+              accessibilityRole="button"
+              accessibilityLabel="Browse Bike tyres"
+              style={[
+                styles.emptyVehicleBtn,
+                { backgroundColor: colors.primaryPressed },
+              ]}
+            >
+              <AppIcon name="motorbike" size={22} color={colors.onPrimary} />
+              <Text
+                style={[
+                  typography.bodyMedium,
+                  styles.emptyVehicleLabel,
+                  { color: colors.onPrimary },
+                ]}
+              >
+                Bike
+              </Text>
+            </PressableScale>
+
+            <PressableScale
+              onPress={() => handleBrowseVehicle("scooty")}
+              haptic="light"
+              accessibilityRole="button"
+              accessibilityLabel="Browse Scooty tyres"
+              style={[
+                styles.emptyVehicleBtn,
+                { backgroundColor: colors.primaryPressed },
+              ]}
+            >
+              <AppIcon name="moped" size={22} color={colors.onPrimary} />
+              <Text
+                style={[
+                  typography.bodyMedium,
+                  styles.emptyVehicleLabel,
+                  { color: colors.onPrimary },
+                ]}
+              >
+                Scooty
+              </Text>
+            </PressableScale>
+          </View>
+
+          {freeFittingThreshold > 0 ? (
+            <View
+              style={[
+                styles.emptyOfferPill,
+                { backgroundColor: colors.backgroundSubtle },
+              ]}
+            >
+              <AppIcon
+                name="wrench-outline"
+                size={16}
+                color={colors.primaryText}
+              />
+              <Text
+                style={[
+                  typography.caption,
+                  tabularNums,
+                  styles.emptyOfferText,
+                  { color: colors.textSecondary },
+                ]}
+              >
+                Free fitting on {freeFittingThreshold} tyres
+              </Text>
+            </View>
+          ) : null}
+
+          <PressableScale
+            onPress={handleHelpWhatsApp}
+            haptic="light"
+            accessibilityRole="button"
+            accessibilityLabel="Need help? WhatsApp us"
+            style={styles.emptyHelpLink}
+          >
+            <AppIcon name="whatsapp" size={18} color={colors.whatsapp} />
+            <Text style={[typography.body, { color: colors.textSecondary }]}>
+              Need help?{" "}
+              <Text
+                style={[styles.emptyHelpAction, { color: colors.whatsapp }]}
+              >
+                WhatsApp us
+              </Text>
+            </Text>
+          </PressableScale>
+
+          {handoffError ? (
+            <Text
+              style={[
+                typography.caption,
+                styles.emptyErrorText,
+                { color: colors.danger },
+              ]}
+            >
+              {handoffError}
+            </Text>
+          ) : null}
         </View>
       ) : (
         <>
@@ -938,14 +1101,82 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    padding: spacing.xl,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
     gap: spacing.sm + 2,
+  },
+  emptyIconCircle: {
+    width: 76,
+    height: 76,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: spacing.xs,
+    position: "relative",
+  },
+  emptyIconBadge: {
+    position: "absolute",
+    right: -2,
+    bottom: -2,
+    width: 28,
+    height: 28,
+    borderRadius: radius.full,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
   },
   emptySubtext: {
     textAlign: "center",
+    maxWidth: 260,
   },
-  browseBtn: {
+  emptyVehicleRow: {
+    flexDirection: "row",
+    gap: spacing.sm + 4,
+    width: "100%",
+    maxWidth: 320,
     marginTop: spacing.sm,
-    minWidth: 200,
+  },
+  emptyVehicleBtn: {
+    flex: 1,
+    minHeight: touchTarget.primaryCtaHeight,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+  },
+  emptyVehicleLabel: {
+    fontWeight: "700",
+    fontSize: 16,
+  },
+  emptyOfferPill: {
+    marginTop: spacing.sm,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: radius.full,
+  },
+  emptyOfferText: {
+    fontWeight: "600",
+    fontSize: 13.5,
+  },
+  emptyHelpLink: {
+    minHeight: touchTarget.minIcon,
+    paddingHorizontal: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  emptyHelpAction: {
+    fontWeight: "700",
+  },
+  emptyErrorText: {
+    textAlign: "center",
+    maxWidth: 280,
   },
 });

@@ -42,19 +42,17 @@ export function CatalogScreen() {
   } = useInquiry();
 
   const { tyres, error, loading, refreshing, refresh } = useTyres();
-  const [selectedFilter, setSelectedFilter] = useState<VehicleFilter | null>(
-    null
-  );
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTyre, setSelectedTyre] = useState<Tyre | null>(null);
   const [showVoiceNotice, setShowVoiceNotice] = useState(false);
   const [headerHeight, setHeaderHeight] = useState(192);
   const [bagBarHeight, setBagBarHeight] = useState(0);
 
-  // Auto-select the customer's last picked vehicle on open (Last Vehicle Memory)
-  const rawFilter = selectedFilter ?? lastPickFilter;
+  // Sync directly with persisted vehicle preference so other screens (e.g. empty Bag) can preselect Bike/Scooty
   const activeFilter: VehicleFilter =
-    rawFilter === "bike" || rawFilter === "scooty" ? rawFilter : "bike";
+    lastPickFilter === "bike" || lastPickFilter === "scooty"
+      ? lastPickFilter
+      : "bike";
 
   const searchFilteredTyres = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -82,7 +80,6 @@ export function CatalogScreen() {
 
   const handleSelectFilter = useCallback(
     (filter: VehicleFilter) => {
-      setSelectedFilter(filter);
       rememberVehicleFilter(filter);
     },
     [rememberVehicleFilter]
