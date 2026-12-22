@@ -23,8 +23,6 @@ import { Screen } from "@/components/ui/Screen";
 import { InquiryItemRow } from "@/features/inquiry/components/InquiryItemRow";
 import { InquiryScreenSkeleton } from "@/features/inquiry/components/InquiryScreenSkeleton";
 import { OrderDetailsSheet } from "@/features/inquiry/components/OrderDetailsSheet";
-import { PerkProgressBar } from "@/features/inquiry/components/PerkProgressBar";
-import { VapiAreaChips } from "@/features/inquiry/components/VapiAreaChips";
 import { useMotionEnabled, useTheme } from "@/hooks";
 import { createIdempotencyKey } from "@/services/api/client";
 import { createBagInquiry, validateBagItems } from "@/services/inquiryApi";
@@ -65,12 +63,10 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
   const {
     items,
     totals,
-    selectedArea,
     customerDetails,
     hydrated,
     addTyre,
     decrementTyre,
-    setSelectedArea,
     updateCustomerDetails,
     reconcileBagWithValidation,
     restoreItems,
@@ -464,19 +460,6 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
                   Add more tyres
                 </Text>
               </PressableScale>
-            </Animated.View>
-
-            {/* Single Merged Free Fitting Offer Card */}
-            <Animated.View layout={sectionLayout}>
-              <PerkProgressBar totalTyres={totals.totalTyres} />
-            </Animated.View>
-
-            {/* One-Tap Vapi Area Chips */}
-            <Animated.View layout={sectionLayout}>
-              <VapiAreaChips
-                selectedArea={selectedArea}
-                onSelectArea={setSelectedArea}
-              />
             </Animated.View>
 
             {/* Simplified 3-Row Total Card */}

@@ -84,43 +84,6 @@ function InquiryScreenSkeletonComponent({
         </View>
       </View>
 
-      {/* Merged free fitting card skeleton */}
-      <View
-        style={[
-          styles.fittingCard,
-          {
-            backgroundColor: colors.surface,
-            borderColor: colors.border,
-          },
-        ]}
-      >
-        <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.iconTile} />
-        <View style={styles.fittingCopy}>
-          <SkeletonBlock
-            shimmerStyle={shimmerStyle}
-            style={styles.fittingTitleBar}
-          />
-          <SkeletonBlock
-            shimmerStyle={shimmerStyle}
-            style={styles.progressBar}
-          />
-        </View>
-      </View>
-
-      {/* Area chips skeleton */}
-      <View style={styles.areaSection}>
-        <SkeletonBlock
-          shimmerStyle={shimmerStyle}
-          style={styles.areaHeadingBar}
-        />
-        <View style={styles.chipsRow}>
-          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.chipBar} />
-          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.chipBar} />
-          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.chipBar} />
-          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.chipBar} />
-        </View>
-      </View>
-
       {/* 3-row total card skeleton */}
       <View
         style={[
@@ -216,52 +179,6 @@ const styles = StyleSheet.create({
     height: 16,
     width: 128,
     borderRadius: 6,
-  },
-  fittingCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm + 4,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 4,
-    borderRadius: radius.md,
-    borderWidth: 1,
-  },
-  iconTile: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.sm,
-  },
-  fittingCopy: {
-    flex: 1,
-    gap: 8,
-  },
-  fittingTitleBar: {
-    height: 16,
-    width: "70%",
-    borderRadius: 6,
-  },
-  progressBar: {
-    height: 7,
-    width: "100%",
-    borderRadius: radius.full,
-  },
-  areaSection: {
-    gap: spacing.sm,
-  },
-  areaHeadingBar: {
-    height: 16,
-    width: 84,
-    borderRadius: 6,
-  },
-  chipsRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-  },
-  chipBar: {
-    height: touchTarget.minIcon,
-    width: 78,
-    borderRadius: radius.full,
   },
   totalCard: {
     padding: spacing.md,
