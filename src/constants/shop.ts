@@ -37,18 +37,6 @@ export const BAG_PAYMENT_NOTE =
 export const SHOP_TAGLINE = "18+ years in Vapi";
 
 /**
- * Direct image URL for the Shop screen banner (client-side only, not from BE).
- */
-export const SHOP_FRONT_PHOTO_URL =
-  "https://sahara-tyre.vercel.app/og-image.png";
-
-/**
- * External photo gallery page opened when tapping the shop banner.
- */
-export const SHOP_PHOTOS_PAGE_URL =
-  "https://www.justdial.com/Vapi/Sahara-Tyre-Near-Cng-Pump-Vapi-Industrial-Estate/9999PX260-X260-150910125654-Z9W2_BZDET/photos";
-
-/**
  * Brand description kept for reference/share copy.
  */
 export const SHOP_DESCRIPTION =

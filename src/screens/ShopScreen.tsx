@@ -14,14 +14,13 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import logoSource from "@/assets/images/logo.png";
+import shopFrontPhoto from "@/assets/images/sahara-tyre-vapi-industrial-estate-vapi-tyre-repair-and-services.jpg";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { PressableScale } from "@/components/ui/PressableScale";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { SkeletonBlock, useSkeletonShimmer } from "@/components/ui/Skeleton";
 import {
-  SHOP_FRONT_PHOTO_URL,
-  SHOP_PHOTOS_PAGE_URL,
   SHOP_TAGLINE,
   getShopOpenStatus,
   getTodayHoursSummary,
@@ -124,7 +123,6 @@ export function ShopScreen() {
   );
   const [hoursExpanded, setHoursExpanded] = useState(false);
   const [copiedAddress, setCopiedAddress] = useState(false);
-  const [photoFailed, setPhotoFailed] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -207,13 +205,6 @@ export function ShopScreen() {
     );
   };
 
-  const handleOpenPhotos = () => {
-    void openExternal(
-      SHOP_PHOTOS_PAGE_URL,
-      "Could not open shop photos right now."
-    );
-  };
-
   const handleCopyAddress = async () => {
     setActionError(null);
     try {
@@ -269,8 +260,6 @@ export function ShopScreen() {
     84 + insets.bottom
   );
   const bottomPadding = tabBarReserve + spacing.xl;
-
-  const hasPhoto = Boolean(SHOP_FRONT_PHOTO_URL && !photoFailed);
 
   return (
     <Screen edges={["top"]}>
@@ -330,10 +319,7 @@ export function ShopScreen() {
           </View>
 
           {/* Shop Front Photo + Live Open/Closed Pill */}
-          <PressableScale
-            onPress={handleOpenPhotos}
-            accessibilityRole="button"
-            accessibilityLabel={`View ${shopConfig.name} shop photos`}
+          <View
             style={[
               styles.photoCard,
               {
@@ -342,42 +328,12 @@ export function ShopScreen() {
               },
             ]}
           >
-            {hasPhoto ? (
-              <Image
-                source={{ uri: SHOP_FRONT_PHOTO_URL }}
-                style={styles.photoImage}
-                contentFit="cover"
-                onError={() => setPhotoFailed(true)}
-                accessibilityLabel={`${shopConfig.name} shop front in ${shopConfig.city}`}
-              />
-            ) : (
-              <View style={styles.photoFallback}>
-                <View
-                  style={[
-                    styles.photoFallbackBadge,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                >
-                  <AppIcon
-                    name="storefront-outline"
-                    size={28}
-                    color={colors.primaryText}
-                  />
-                </View>
-                <Text
-                  style={[
-                    typography.caption,
-                    styles.photoFallbackText,
-                    { color: colors.textMuted },
-                  ]}
-                >
-                  {addressLines.landmarkLine} · {shopConfig.city}
-                </Text>
-              </View>
-            )}
+            <Image
+              source={shopFrontPhoto}
+              style={styles.photoImage}
+              contentFit="cover"
+              accessibilityLabel={`${shopConfig.name} shop front in ${shopConfig.city}`}
+            />
 
             <View style={styles.photoStatusOverlay}>
               {statusLoading ? (
@@ -425,7 +381,7 @@ export function ShopScreen() {
                 </View>
               )}
             </View>
-          </PressableScale>
+          </View>
 
           {/* Primary WhatsApp CTA + Outlined Call & Directions Row */}
           <View style={styles.actionsSection}>
@@ -890,23 +846,6 @@ const styles = StyleSheet.create({
   photoImage: {
     width: "100%",
     height: "100%",
-  },
-  photoFallback: {
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-    paddingBottom: spacing.lg,
-  },
-  photoFallbackBadge: {
-    width: 52,
-    height: 52,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  photoFallbackText: {
-    fontWeight: "600",
   },
   photoStatusOverlay: {
     position: "absolute",
