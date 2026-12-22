@@ -43,6 +43,11 @@ import {
 } from "@/theme";
 import { triggerLightHaptic, triggerSuccessHaptic } from "@/utils/haptics";
 
+const DEVELOPER_CREDIT = {
+  name: "Samir Shaikh",
+  url: "https://samir-portfolio-dev.vercel.app/",
+} as const;
+
 interface LandmarkFirstAddress {
   landmarkLine: string;
   buildingLine: string | null;
@@ -231,6 +236,13 @@ export function ShopScreen() {
     void openExternal(
       shopConfig.googleReviewUrl,
       `Could not open Google Reviews. Search "${shopConfig.name}, ${shopConfig.city}" on Google.`
+    );
+  };
+
+  const handleOpenDeveloperPortfolio = () => {
+    void openExternal(
+      DEVELOPER_CREDIT.url,
+      `Could not open portfolio. Visit ${DEVELOPER_CREDIT.url}.`
     );
   };
 
@@ -793,6 +805,70 @@ export function ShopScreen() {
               </Text>
             </PressableScale>
           </View>
+
+          {/* Developer Credit CTA Card */}
+          <PressableScale
+            onPress={handleOpenDeveloperPortfolio}
+            accessibilityRole="link"
+            accessibilityLabel={`Designed and built by ${DEVELOPER_CREDIT.name}. Open portfolio`}
+            style={[
+              styles.developerCard,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.developerIconBox,
+                { backgroundColor: colors.accentSoft },
+              ]}
+            >
+              <AppIcon
+                name="code-tags"
+                size={20}
+                color={colors.primaryText}
+              />
+            </View>
+            <View style={styles.developerTextCol}>
+              <Text
+                style={[
+                  typography.caption,
+                  styles.developerEyebrow,
+                  { color: colors.textMuted },
+                ]}
+              >
+                Designed &amp; built by
+              </Text>
+              <Text
+                style={[
+                  typography.bodyMedium,
+                  styles.developerName,
+                  { color: colors.text },
+                ]}
+                numberOfLines={1}
+              >
+                {DEVELOPER_CREDIT.name}
+              </Text>
+            </View>
+            <View style={styles.developerAction}>
+              <Text
+                style={[
+                  typography.caption,
+                  styles.developerActionLabel,
+                  { color: colors.primaryText },
+                ]}
+              >
+                Portfolio
+              </Text>
+              <AppIcon
+                name="open-in-new"
+                size={16}
+                color={colors.primaryText}
+              />
+            </View>
+          </PressableScale>
         </ScrollView>
       )}
     </Screen>
@@ -1045,5 +1121,45 @@ const styles = StyleSheet.create({
   footerLabel: {
     fontWeight: "700",
     fontSize: 14,
+  },
+  developerCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm + 4,
+    minHeight: touchTarget.primaryCtaHeight,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+  },
+  developerIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  developerTextCol: {
+    flex: 1,
+    gap: 1,
+  },
+  developerEyebrow: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: "500",
+  },
+  developerName: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "700",
+  },
+  developerAction: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  developerActionLabel: {
+    fontSize: 13,
+    fontWeight: "700",
   },
 });
