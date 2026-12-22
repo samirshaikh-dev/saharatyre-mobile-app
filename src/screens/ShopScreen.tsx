@@ -20,7 +20,8 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { SkeletonBlock, useSkeletonShimmer } from "@/components/ui/Skeleton";
 import {
-  DEFAULT_SHOP_CONFIG,
+  SHOP_FRONT_PHOTO_URL,
+  SHOP_PHOTOS_PAGE_URL,
   SHOP_TAGLINE,
   getShopOpenStatus,
   getTodayHoursSummary,
@@ -123,7 +124,7 @@ export function ShopScreen() {
   );
   const [hoursExpanded, setHoursExpanded] = useState(false);
   const [copiedAddress, setCopiedAddress] = useState(false);
-  const [failedPhotoUrl, setFailedPhotoUrl] = useState<string | null>(null);
+  const [photoFailed, setPhotoFailed] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -206,6 +207,13 @@ export function ShopScreen() {
     );
   };
 
+  const handleOpenPhotos = () => {
+    void openExternal(
+      SHOP_PHOTOS_PAGE_URL,
+      "Could not open shop photos right now."
+    );
+  };
+
   const handleCopyAddress = async () => {
     setActionError(null);
     try {
@@ -262,8 +270,7 @@ export function ShopScreen() {
   );
   const bottomPadding = tabBarReserve + spacing.xl;
 
-  const photoUrl = shopConfig.photoUrl || DEFAULT_SHOP_CONFIG.photoUrl || null;
-  const hasPhoto = Boolean(photoUrl && failedPhotoUrl !== photoUrl);
+  const hasPhoto = Boolean(SHOP_FRONT_PHOTO_URL && !photoFailed);
 
   return (
     <Screen edges={["top"]}>
@@ -323,7 +330,10 @@ export function ShopScreen() {
           </View>
 
           {/* Shop Front Photo + Live Open/Closed Pill */}
-          <View
+          <PressableScale
+            onPress={handleOpenPhotos}
+            accessibilityRole="button"
+            accessibilityLabel={`View ${shopConfig.name} shop photos`}
             style={[
               styles.photoCard,
               {
@@ -332,12 +342,12 @@ export function ShopScreen() {
               },
             ]}
           >
-            {hasPhoto && photoUrl ? (
+            {hasPhoto ? (
               <Image
-                source={{ uri: photoUrl }}
+                source={{ uri: SHOP_FRONT_PHOTO_URL }}
                 style={styles.photoImage}
                 contentFit="cover"
-                onError={() => setFailedPhotoUrl(photoUrl)}
+                onError={() => setPhotoFailed(true)}
                 accessibilityLabel={`${shopConfig.name} shop front in ${shopConfig.city}`}
               />
             ) : (
@@ -415,7 +425,7 @@ export function ShopScreen() {
                 </View>
               )}
             </View>
-          </View>
+          </PressableScale>
 
           {/* Primary WhatsApp CTA + Outlined Call & Directions Row */}
           <View style={styles.actionsSection}>

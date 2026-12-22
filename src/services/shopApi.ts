@@ -169,10 +169,6 @@ function sanitizeShopConfig(raw: unknown): ShopConfig | null {
       typeof r.googleReviewUrl === "string" && r.googleReviewUrl.trim()
         ? r.googleReviewUrl.trim()
         : def.googleReviewUrl,
-    photoUrl:
-      typeof r.photoUrl === "string" && r.photoUrl.trim()
-        ? r.photoUrl.trim()
-        : def.photoUrl,
     openingHours: {
       timeZone:
         rawHours &&
