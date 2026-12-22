@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
     borderRadius: 5,
   },
   photoCard: {
-    height: 152,
+    height: 210,
     borderRadius: radius.md,
     width: "100%",
   },

@@ -332,6 +332,7 @@ export function ShopScreen() {
               source={shopFrontPhoto}
               style={styles.photoImage}
               contentFit="cover"
+              contentPosition="top"
               accessibilityLabel={`${shopConfig.name} shop front in ${shopConfig.city}`}
             />
 
@@ -835,7 +836,7 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   photoCard: {
-    height: 152,
+    height: 210,
     width: "100%",
     borderRadius: radius.md,
     borderWidth: 1,
