@@ -29,33 +29,26 @@ interface TyreCardProps {
   onDecrement: (tyreId: string) => void;
 }
 
+const ACTION_CONTROL_WIDTH = 116;
+
 function formatFitmentLine(
   popularFitment: string,
   vehicleType: Tyre["vehicleType"]
-): { hasPrefix: boolean; text: string } {
+): string {
   const models = popularFitment
     .split(/[·,]/)
     .map((part) => part.trim())
     .filter(Boolean);
 
   if (models.length > 5) {
-    return {
-      hasPrefix: false,
-      text: vehicleType === "scooty" ? "Fits many scooters" : "Fits many bikes",
-    };
+    return vehicleType === "scooty" ? "Fits many scooters" : "Fits many bikes";
   }
 
   if (models.length > 2) {
-    return {
-      hasPrefix: true,
-      text: `${models[0]} · ${models[1]} +${models.length - 2}`,
-    };
+    return `${models[0]} · ${models[1]} +${models.length - 2}`;
   }
 
-  return {
-    hasPrefix: true,
-    text: models.join(" · "),
-  };
+  return models.join(" · ");
 }
 
 function TyreCardComponent({
@@ -71,11 +64,12 @@ function TyreCardComponent({
   const isPriced = hasFixedPrice(tyre);
   const savings = getTyreSavingsPerUnit(tyre);
   const isAvailable = tyre.inStock;
+  const isLastUnit = quantity === 1;
   const offerLabel =
     savings > 0
       ? `Save ${formatINR(savings)}`
       : tyre.offerText?.trim() || null;
-  const fitment = tyre.popularFitment
+  const fitmentText = tyre.popularFitment
     ? formatFitmentLine(tyre.popularFitment, tyre.vehicleType)
     : null;
 
@@ -112,30 +106,29 @@ function TyreCardComponent({
         },
       ]}
     >
-      {/* Left: 108x108 square photo */}
-      <PressableScale
-        onPress={() => onPressDetails(tyre)}
-        disabled={!isAvailable}
-        accessibilityRole="button"
-        accessibilityLabel={`View details for ${tyre.size} ${tyre.brand} ${tyre.model}`}
-        style={[styles.imageBox, { backgroundColor: colors.backgroundSubtle }]}
-      >
-        {tyre.imageUrl ? (
-          <Image
-            source={{ uri: tyre.imageUrl }}
-            style={styles.image}
-            contentFit="cover"
-            transition={150}
-          />
-        ) : (
-          <View style={styles.placeholderContent}>
-            <AppIcon name="tire" size={48} color={colors.text} />
-          </View>
-        )}
-      </PressableScale>
+      {/* Top section: Bigger 120x120 photo + Size, Brand/Model, Fitment */}
+      <View style={styles.topSection}>
+        <PressableScale
+          onPress={() => onPressDetails(tyre)}
+          disabled={!isAvailable}
+          accessibilityRole="button"
+          accessibilityLabel={`View details for ${tyre.size} ${tyre.brand} ${tyre.model}`}
+          style={[styles.imageBox, { backgroundColor: colors.backgroundSubtle }]}
+        >
+          {tyre.imageUrl ? (
+            <Image
+              source={{ uri: tyre.imageUrl }}
+              style={styles.image}
+              contentFit="cover"
+              transition={150}
+            />
+          ) : (
+            <View style={styles.placeholderContent}>
+              <AppIcon name="tire" size={54} color={colors.text} />
+            </View>
+          )}
+        </PressableScale>
 
-      {/* Right: Size -> Brand & Model -> Fits -> Price + MRP/Save + Add/Stepper */}
-      <View style={styles.rightCol}>
         <PressableScale
           onPress={() => onPressDetails(tyre)}
           disabled={!isAvailable}
@@ -149,6 +142,7 @@ function TyreCardComponent({
               styles.sizeText,
               { color: colors.text },
             ]}
+            numberOfLines={1}
           >
             {tyre.size}
           </Text>
@@ -161,193 +155,193 @@ function TyreCardComponent({
             {tyre.brand} {tyre.model}
           </Text>
 
-          {fitment ? (
-            <Text
-              style={[styles.fitsLine, { color: colors.textSecondary }]}
-              numberOfLines={1}
-              ellipsizeMode="tail"
-              maxFontSizeMultiplier={1.25}
-            >
-              {fitment.hasPrefix ? (
-                <Text style={styles.fitsLabel}>Fits: </Text>
-              ) : null}
-              {fitment.text}
-            </Text>
-          ) : (
-            <Text
-              style={[styles.fitsLine, { color: colors.textSecondary }]}
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.25}
-            >
-              {tyre.tubeless ? "Tubeless" : "Tube-Type"}
-            </Text>
-          )}
+          <Text
+            style={[styles.fitsLine, { color: colors.textSecondary }]}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            maxFontSizeMultiplier={1.25}
+          >
+            {fitmentText ?? (tyre.tubeless ? "Tubeless" : "Tube-Type")}
+          </Text>
         </PressableScale>
+      </View>
 
-        {/* Price + MRP + Save tag + Add / Stepper / Ask on WhatsApp */}
-        <View style={styles.bottomRow}>
-          <View style={styles.priceCol}>
-            {isPriced ? (
-              <>
-                <View style={styles.priceTopRow}>
-                  <Text
-                    style={[
-                      typography.priceHero,
-                      styles.priceText,
-                      { color: colors.text },
-                    ]}
-                  >
-                    {formatINR(tyre.price as number)}
-                  </Text>
-                  {savings > 0 && tyre.mrp ? (
-                    <Text
-                      style={[
-                        styles.mrpText,
-                        tabularNums,
-                        { color: colors.textMuted },
-                      ]}
-                    >
-                      {formatINR(tyre.mrp)}
-                    </Text>
-                  ) : null}
-                </View>
+      {/* Hairline divider */}
+      <View
+        style={[styles.divider, { backgroundColor: colors.border }]}
+        accessible={false}
+      />
 
-                {offerLabel ? (
-                  <View
-                    style={[
-                      styles.savingsBadge,
-                      { backgroundColor: colors.savingsBg },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.savingsText,
-                        tabularNums,
-                        { color: colors.onSavings },
-                      ]}
-                    >
-                      {offerLabel}
-                    </Text>
-                  </View>
-                ) : (
-                  <Text
-                    style={[styles.subPriceNote, { color: colors.textMuted }]}
-                    numberOfLines={1}
-                  >
-                    {tyre.tubeless ? "Tubeless" : "Tube-Type"}
-                  </Text>
-                )}
-              </>
-            ) : (
-              <Text
-                style={[styles.askPriceText, { color: colors.primaryText }]}
-              >
-                Ask Price
-              </Text>
-            )}
-          </View>
-
-          <View>
-            {!isPriced ? (
-              <PressableScale
-                onPress={handleAskPricePress}
-                disabled={!isAvailable}
-                accessibilityRole="button"
-                accessibilityLabel={`Ask price for ${tyre.brand} ${tyre.model} ${tyre.size} on WhatsApp`}
-                style={[
-                  styles.askWhatsappBtn,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: !isAvailable
-                      ? colors.outOfStock
-                      : colors.whatsapp,
-                  },
-                ]}
-              >
-                <AppIcon
-                  name="whatsapp"
-                  size={18}
-                  color={!isAvailable ? colors.outOfStock : colors.whatsapp}
-                />
+      {/* Bottom section: Price/MRP + Save on left, fixed-size Add / Stepper on right */}
+      <View style={styles.bottomSection}>
+        <View style={styles.priceCol}>
+          {isPriced ? (
+            <>
+              <View style={styles.priceTopRow}>
                 <Text
                   style={[
-                    styles.askWhatsappLabel,
-                    {
-                      color: !isAvailable
-                        ? colors.outOfStock
-                        : colors.whatsapp,
-                    },
+                    typography.priceCard,
+                    styles.priceText,
+                    { color: colors.text },
                   ]}
                   numberOfLines={1}
                 >
-                  Ask on WhatsApp
+                  {formatINR(tyre.price as number)}
                 </Text>
-              </PressableScale>
-            ) : quantity === 0 ? (
-              <PressableScale
-                onPress={handleAddPress}
-                disabled={!isAvailable}
-                haptic="light"
-                accessibilityRole="button"
-                accessibilityLabel={`Add ${tyre.size} ${tyre.brand} ${tyre.model} to bag`}
-                style={[
-                  styles.addButton,
-                  {
-                    backgroundColor: !isAvailable
-                      ? colors.outOfStock
-                      : colors.primary,
-                  },
-                ]}
-              >
-                <AppIcon name="plus" size={18} color={colors.onPrimary} />
-                <Text style={[styles.addLabel, { color: colors.onPrimary }]}>
-                  Add
-                </Text>
-              </PressableScale>
-            ) : (
-              <View
-                style={[
-                  styles.stepper,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.primary,
-                    shadowColor: colors.neumorphicShadow,
-                  },
-                ]}
-              >
-                <PressableScale
-                  onPress={handleDecrementPress}
-                  haptic="light"
-                  hitSlop={{ top: 4, bottom: 4, left: 6, right: 2 }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Decrease quantity of ${tyre.brand} ${tyre.model}`}
-                  style={styles.stepperBtn}
-                >
-                  <AppIcon name="minus" size={18} color={colors.primaryText} />
-                </PressableScale>
-                <Text
+                {savings > 0 && tyre.mrp ? (
+                  <Text
+                    style={[
+                      styles.mrpText,
+                      tabularNums,
+                      { color: colors.textMuted },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {formatINR(tyre.mrp)}
+                  </Text>
+                ) : null}
+              </View>
+
+              {offerLabel ? (
+                <View
                   style={[
-                    typography.specPill,
-                    tabularNums,
-                    styles.stepperCount,
-                    { color: colors.text },
+                    styles.savingsBadge,
+                    { backgroundColor: colors.savingsBg },
                   ]}
                 >
-                  {quantity}
-                </Text>
-                <PressableScale
-                  onPress={handleAddPress}
-                  haptic="light"
-                  hitSlop={{ top: 4, bottom: 4, left: 2, right: 6 }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Increase quantity of ${tyre.brand} ${tyre.model}`}
-                  style={styles.stepperBtn}
+                  <Text
+                    style={[
+                      styles.savingsText,
+                      tabularNums,
+                      { color: colors.onSavings },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {offerLabel}
+                  </Text>
+                </View>
+              ) : (
+                <Text
+                  style={[styles.subPriceNote, { color: colors.textMuted }]}
+                  numberOfLines={1}
                 >
-                  <AppIcon name="plus" size={18} color={colors.primaryText} />
-                </PressableScale>
-              </View>
-            )}
-          </View>
+                  {tyre.tubeless ? "Tubeless" : "Tube-Type"}
+                </Text>
+              )}
+            </>
+          ) : (
+            <Text style={[styles.askPriceText, { color: colors.primaryText }]}>
+              Ask Price
+            </Text>
+          )}
+        </View>
+
+        <View style={styles.actionSlot}>
+          {!isPriced ? (
+            <PressableScale
+              onPress={handleAskPricePress}
+              disabled={!isAvailable}
+              accessibilityRole="button"
+              accessibilityLabel={`Ask price for ${tyre.brand} ${tyre.model} ${tyre.size} on WhatsApp`}
+              style={[
+                styles.askWhatsappBtn,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: !isAvailable
+                    ? colors.outOfStock
+                    : colors.whatsapp,
+                },
+              ]}
+            >
+              <AppIcon
+                name="whatsapp"
+                size={18}
+                color={!isAvailable ? colors.outOfStock : colors.whatsapp}
+              />
+              <Text
+                style={[
+                  styles.askWhatsappLabel,
+                  {
+                    color: !isAvailable ? colors.outOfStock : colors.whatsapp,
+                  },
+                ]}
+                numberOfLines={1}
+              >
+                Ask on WhatsApp
+              </Text>
+            </PressableScale>
+          ) : quantity === 0 ? (
+            <PressableScale
+              onPress={handleAddPress}
+              disabled={!isAvailable}
+              haptic="light"
+              accessibilityRole="button"
+              accessibilityLabel={`Add ${tyre.size} ${tyre.brand} ${tyre.model} to bag`}
+              style={[
+                styles.addButton,
+                {
+                  backgroundColor: !isAvailable
+                    ? colors.outOfStock
+                    : colors.primary,
+                },
+              ]}
+            >
+              <AppIcon name="plus" size={18} color={colors.onPrimary} />
+              <Text style={[styles.addLabel, { color: colors.onPrimary }]}>
+                Add
+              </Text>
+            </PressableScale>
+          ) : (
+            <View
+              style={[
+                styles.stepper,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.primary,
+                  shadowColor: colors.neumorphicShadow,
+                },
+              ]}
+            >
+              <PressableScale
+                onPress={handleDecrementPress}
+                haptic="light"
+                hitSlop={{ top: 4, bottom: 4, left: 6, right: 2 }}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isLastUnit
+                    ? `Remove ${tyre.brand} ${tyre.model} from bag`
+                    : `Decrease quantity of ${tyre.brand} ${tyre.model}`
+                }
+                style={styles.stepperBtn}
+              >
+                <AppIcon
+                  name={isLastUnit ? "trash-can-outline" : "minus"}
+                  size={18}
+                  color={isLastUnit ? colors.danger : colors.primaryText}
+                />
+              </PressableScale>
+              <Text
+                style={[
+                  typography.specPill,
+                  tabularNums,
+                  styles.stepperCount,
+                  { color: colors.text },
+                ]}
+              >
+                {quantity}
+              </Text>
+              <PressableScale
+                onPress={handleAddPress}
+                haptic="light"
+                hitSlop={{ top: 4, bottom: 4, left: 2, right: 6 }}
+                accessibilityRole="button"
+                accessibilityLabel={`Increase quantity of ${tyre.brand} ${tyre.model}`}
+                style={styles.stepperBtn}
+              >
+                <AppIcon name="plus" size={18} color={colors.primaryText} />
+              </PressableScale>
+            </View>
+          )}
         </View>
       </View>
     </View>
@@ -358,22 +352,23 @@ export const TyreCard = memo(TyreCardComponent);
 
 const styles = StyleSheet.create({
   card: {
-    flexDirection: "row",
     borderRadius: radius.md,
     borderWidth: 1,
-    padding: 10,
-    gap: 10,
+    overflow: "hidden",
+  },
+  topSection: {
+    flexDirection: "row",
     alignItems: "center",
-    minHeight: 148,
+    padding: 12,
+    gap: 12,
   },
   imageBox: {
-    width: 108,
-    height: 108,
+    width: 120,
+    height: 120,
     borderRadius: radius.md - 4,
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
-    alignSelf: "flex-start",
   },
   image: {
     width: "100%",
@@ -385,52 +380,48 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  rightCol: {
-    flex: 1,
-    justifyContent: "space-between",
-    gap: 8,
-  },
   infoBlock: {
-    gap: 2,
+    flex: 1,
+    justifyContent: "center",
+    gap: 4,
   },
   sizeText: {
     flexShrink: 1,
   },
   brandModel: {
-    fontSize: 14,
-    lineHeight: 19,
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: "600",
   },
   fitsLine: {
-    fontSize: 13,
+    fontSize: 13.5,
     lineHeight: 18,
     fontWeight: "400",
-    marginTop: 1,
   },
-  fitsLabel: {
-    fontWeight: "600",
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 12,
   },
-  bottomRow: {
+  bottomSection: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    flexWrap: "wrap",
-    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 10,
   },
   priceCol: {
-    flexGrow: 1,
-    flexShrink: 1,
-    minWidth: 88,
-    gap: 3,
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
   },
   priceTopRow: {
     flexDirection: "row",
     alignItems: "baseline",
-    flexWrap: "wrap",
-    columnGap: 6,
+    gap: 6,
   },
   priceText: {
-    flexShrink: 1,
+    flexShrink: 0,
   },
   savingsBadge: {
     alignSelf: "flex-start",
@@ -444,13 +435,14 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   mrpText: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 17,
     fontWeight: "500",
     textDecorationLine: "line-through",
+    flexShrink: 1,
   },
   subPriceNote: {
-    fontSize: 12,
+    fontSize: 12.5,
     lineHeight: 16,
     fontWeight: "500",
   },
@@ -459,8 +451,11 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     fontWeight: "800",
   },
+  actionSlot: {
+    flexShrink: 0,
+  },
   askWhatsappBtn: {
-    minHeight: touchTarget.primaryCtaHeight,
+    height: touchTarget.minIcon,
     paddingHorizontal: 12,
     borderRadius: radius.full,
     borderWidth: 1.5,
@@ -475,9 +470,8 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   addButton: {
-    minHeight: touchTarget.minIcon,
-    minWidth: 78,
-    paddingHorizontal: 12,
+    width: ACTION_CONTROL_WIDTH,
+    height: touchTarget.minIcon,
     borderRadius: radius.full,
     flexDirection: "row",
     alignItems: "center",
@@ -485,12 +479,13 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   addLabel: {
-    fontSize: 14,
-    lineHeight: 18,
+    fontSize: 15,
+    lineHeight: 19,
     fontWeight: "700",
   },
   stepper: {
-    minHeight: touchTarget.minIcon,
+    width: ACTION_CONTROL_WIDTH,
+    height: touchTarget.minIcon,
     borderRadius: radius.full,
     borderWidth: 1.5,
     flexDirection: "row",
@@ -499,7 +494,7 @@ const styles = StyleSheet.create({
     ...Platform.select({
       ios: {
         shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.22,
+        shadowOpacity: 0.18,
         shadowRadius: 4,
       },
       android: {
@@ -508,13 +503,13 @@ const styles = StyleSheet.create({
     }),
   },
   stepperBtn: {
-    width: 36,
-    minHeight: touchTarget.minIcon,
+    width: 40,
+    height: "100%",
     alignItems: "center",
     justifyContent: "center",
   },
   stepperCount: {
-    minWidth: 26,
+    flex: 1,
     textAlign: "center",
     fontSize: 15,
   },

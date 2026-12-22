@@ -26,25 +26,24 @@ function TyreCardSkeletonItem({
         },
       ]}
     >
-      <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.imageBox} />
+      <View style={styles.topSection}>
+        <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.imageBox} />
 
-      <View style={styles.rightCol}>
         <View style={styles.infoBlock}>
           <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.sizeBar} />
           <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.brandBar} />
           <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.fitsBar} />
         </View>
+      </View>
 
-        <View style={styles.bottomRow}>
-          <View style={styles.priceCol}>
-            <SkeletonBlock
-              shimmerStyle={shimmerStyle}
-              style={styles.priceBar}
-            />
-            <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.tagBar} />
-          </View>
-          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.addPill} />
+      <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+      <View style={styles.bottomSection}>
+        <View style={styles.priceCol}>
+          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.priceBar} />
+          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.tagBar} />
         </View>
+        <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.addPill} />
       </View>
     </View>
   );
@@ -73,65 +72,68 @@ const styles = StyleSheet.create({
     gap: spacing.sm + 2,
   },
   card: {
-    flexDirection: "row",
     borderRadius: radius.md,
     borderWidth: 1,
-    padding: 10,
-    gap: 10,
+    overflow: "hidden",
+  },
+  topSection: {
+    flexDirection: "row",
     alignItems: "center",
-    minHeight: 148,
+    padding: 12,
+    gap: 12,
   },
   imageBox: {
-    width: 108,
-    height: 108,
+    width: 120,
+    height: 120,
     borderRadius: radius.md - 4,
-    alignSelf: "flex-start",
-  },
-  rightCol: {
-    flex: 1,
-    justifyContent: "space-between",
-    gap: 10,
   },
   infoBlock: {
-    gap: 6,
+    flex: 1,
+    gap: 8,
   },
   sizeBar: {
-    height: 20,
-    width: "58%",
+    height: 22,
+    width: "56%",
     borderRadius: 6,
   },
   brandBar: {
-    height: 15,
-    width: "76%",
+    height: 16,
+    width: "78%",
     borderRadius: 6,
   },
   fitsBar: {
-    height: 13,
+    height: 14,
     width: "64%",
     borderRadius: 6,
   },
-  bottomRow: {
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: 12,
+  },
+  bottomSection: {
     flexDirection: "row",
-    alignItems: "flex-end",
+    alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 10,
   },
   priceCol: {
     gap: 5,
     flex: 1,
   },
   priceBar: {
-    height: 24,
-    width: 84,
+    height: 22,
+    width: 96,
     borderRadius: 6,
   },
   tagBar: {
-    height: 14,
-    width: 68,
+    height: 15,
+    width: 72,
     borderRadius: 5,
   },
   addPill: {
-    width: 78,
+    width: 116,
     height: touchTarget.minIcon,
     borderRadius: radius.full,
   },

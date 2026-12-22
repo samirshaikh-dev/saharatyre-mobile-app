@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   Platform,
   StyleSheet,
@@ -32,12 +32,16 @@ interface CatalogHeaderProps {
   onPressVoiceSearch: () => void;
   isVoiceActive?: boolean;
   activeFilter: VehicleFilter;
-  counts: Record<VehicleFilter, number>;
   onSelectFilter: (filter: VehicleFilter) => void;
   onHeightChange?: (height: number) => void;
 }
 
 const SEARCH_ROW_COLLAPSE_PX = 58;
+
+const VEHICLE_OPTIONS: readonly SegmentedToggleOption<VehicleFilter>[] = [
+  { value: "bike", label: "Bike", icon: "motorbike", accessibilityLabel: "Bike tyres" },
+  { value: "scooty", label: "Scooty", icon: "moped", accessibilityLabel: "Scooty tyres" },
+];
 
 export function CatalogHeader({
   searchQuery,
@@ -45,7 +49,6 @@ export function CatalogHeader({
   onPressVoiceSearch,
   isVoiceActive = false,
   activeFilter,
-  counts,
   onSelectFilter,
   onHeightChange,
 }: CatalogHeaderProps) {
@@ -56,14 +59,6 @@ export function CatalogHeader({
   const [searchFocused, setSearchFocused] = useState(false);
 
   const keepSearchVisible = searchFocused || searchQuery.length > 0;
-
-  const vehicleOptions = useMemo<readonly SegmentedToggleOption<VehicleFilter>[]>(
-    () => [
-      { value: "bike", label: "Bike", icon: "motorbike", count: counts.bike },
-      { value: "scooty", label: "Scooty", icon: "moped", count: counts.scooty },
-    ],
-    [counts.bike, counts.scooty]
-  );
 
   const searchBarBorderStyle = useAnimatedStyle(() => ({
     borderColor: interpolateColor(
@@ -210,7 +205,7 @@ export function CatalogHeader({
         ]}
       >
         <SegmentedToggle
-          options={vehicleOptions}
+          options={VEHICLE_OPTIONS}
           value={activeFilter}
           onChange={onSelectFilter}
         />

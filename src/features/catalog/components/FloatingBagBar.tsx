@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { PressableScale } from "@/components/ui/PressableScale";
 import { useMotionEnabled, useTheme } from "@/hooks";
+import { useShopConfig } from "@/store";
 import { useOptionalScrollTabBar } from "@/store/ScrollTabBarContext";
 import {
   motion,
@@ -46,6 +47,7 @@ export function FloatingBagBar({
   onHeightChange,
 }: FloatingBagBarProps) {
   const { colors } = useTheme();
+  const { shopConfig } = useShopConfig();
   const motionEnabled = useMotionEnabled();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
@@ -72,6 +74,13 @@ export function FloatingBagBar({
 
   const isOnBagRoute = pathname === "/bag" || pathname.endsWith("/bag");
   if (totals.totalTyres === 0 || isOnBagRoute) return null;
+
+  const rawThreshold = shopConfig.perks.freeFittingTyreThreshold;
+  const threshold =
+    typeof rawThreshold === "number" && rawThreshold > 0 ? rawThreshold : 0;
+  const remainingForFreeFitting = Math.max(0, threshold - totals.totalTyres);
+  const isFreeFittingUnlocked =
+    threshold > 0 && totals.totalTyres >= threshold;
 
   const tyreCountLabel = `${totals.totalTyres} ${
     totals.totalTyres === 1 ? "tyre" : "tyres"
@@ -119,6 +128,42 @@ export function FloatingBagBar({
           },
         ]}
       >
+        {threshold > 0 ? (
+          <View
+            accessibilityLiveRegion="polite"
+            style={[
+              styles.nudgeStrip,
+              {
+                backgroundColor: isFreeFittingUnlocked
+                  ? colors.successSoft
+                  : colors.accentSoft,
+              },
+            ]}
+          >
+            <AppIcon
+              name="wrench-outline"
+              size={15}
+              color={isFreeFittingUnlocked ? colors.success : colors.primaryText}
+            />
+            <Text
+              style={[
+                styles.nudgeText,
+                tabularNums,
+                {
+                  color: isFreeFittingUnlocked
+                    ? colors.success
+                    : colors.primaryText,
+                },
+              ]}
+              numberOfLines={1}
+            >
+              {isFreeFittingUnlocked
+                ? "Free fitting added ✓"
+                : `Add ${remainingForFreeFitting} more for free fitting`}
+            </Text>
+          </View>
+        ) : null}
+
         <PressableScale
           onPress={onPressReview}
           haptic="light"
@@ -126,10 +171,10 @@ export function FloatingBagBar({
           accessibilityLabel={`View bag, ${tyreCountLabel}${a11yTotal}`}
           style={styles.barRow}
         >
-          <View style={styles.leftCol}>
+          <View style={styles.summaryRow}>
             <Text
               style={[
-                typography.caption,
+                typography.body,
                 tabularNums,
                 styles.countText,
                 { color: colors.textSecondary },
@@ -138,40 +183,19 @@ export function FloatingBagBar({
             >
               {tyreCountLabel}
             </Text>
-
-            <View style={styles.priceRow}>
-              <Text
-                style={[
-                  typography.priceHero,
-                  tabularNums,
-                  styles.totalText,
-                  { color: colors.text },
-                ]}
-                numberOfLines={1}
-              >
-                {totalLabel}
-              </Text>
-
-              {totals.totalSavings > 0 ? (
-                <View
-                  style={[
-                    styles.savingsPill,
-                    { backgroundColor: colors.savingsBg },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.savingsText,
-                      tabularNums,
-                      { color: colors.onSavings },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    Save {formatINR(totals.totalSavings)}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
+            <Text style={[styles.dotSeparator, { color: colors.textMuted }]}>
+              ·
+            </Text>
+            <Text
+              style={[
+                tabularNums,
+                styles.totalText,
+                { color: colors.text },
+              ]}
+              numberOfLines={1}
+            >
+              {totalLabel}
+            </Text>
           </View>
 
           <View
@@ -221,46 +245,55 @@ const styles = StyleSheet.create({
   },
   barOuter: {
     borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  nudgeStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     paddingHorizontal: screenPadding.compact,
-    paddingTop: spacing.sm,
+    paddingVertical: 7,
+  },
+  nudgeText: {
+    fontSize: 13,
+    lineHeight: 17,
+    fontWeight: "700",
+    flexShrink: 1,
   },
   barRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: spacing.sm + 2,
+    paddingHorizontal: screenPadding.compact,
+    paddingTop: spacing.sm,
   },
-  leftCol: {
+  summaryRow: {
     flex: 1,
-    justifyContent: "center",
-    gap: 2,
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 6,
+    minWidth: 0,
   },
   countText: {
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: "600",
+    flexShrink: 0,
   },
-  priceRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 6,
-  },
-  totalText: {
-    fontSize: 22,
-    lineHeight: 26,
-    fontWeight: "800",
-  },
-  savingsPill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: radius.sm - 2,
-  },
-  savingsText: {
-    fontSize: 11.5,
-    lineHeight: 15,
+  dotSeparator: {
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: "700",
   },
+  totalText: {
+    fontSize: 20,
+    lineHeight: 24,
+    fontWeight: "800",
+    letterSpacing: -0.3,
+    flexShrink: 1,
+  },
   cta: {
-    minHeight: touchTarget.primaryCtaHeight,
+    minHeight: touchTarget.minIcon,
     paddingHorizontal: spacing.md,
     borderRadius: radius.full,
     flexDirection: "row",

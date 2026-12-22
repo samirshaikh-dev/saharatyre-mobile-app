@@ -74,16 +74,6 @@ export function CatalogScreen() {
     });
   }, [tyres, searchQuery]);
 
-  const counts = useMemo<Record<VehicleFilter, number>>(() => {
-    let bike = 0;
-    let scooty = 0;
-    for (const tyre of searchFilteredTyres) {
-      if (tyre.vehicleType === "bike") bike += 1;
-      if (tyre.vehicleType === "scooty") scooty += 1;
-    }
-    return { all: searchFilteredTyres.length, bike, scooty };
-  }, [searchFilteredTyres]);
-
   const filteredTyres = useMemo(
     () =>
       searchFilteredTyres.filter((tyre) => tyre.vehicleType === activeFilter),
@@ -145,7 +135,6 @@ export function CatalogScreen() {
           onPressVoiceSearch={handleVoiceSearch}
           isVoiceActive={showVoiceNotice}
           activeFilter={activeFilter}
-          counts={counts}
           onSelectFilter={handleSelectFilter}
           onHeightChange={setHeaderHeight}
         />
