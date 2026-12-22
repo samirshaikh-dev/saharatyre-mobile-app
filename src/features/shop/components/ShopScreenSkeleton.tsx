@@ -25,32 +25,43 @@ function ShopScreenSkeletonComponent({
       accessibilityRole="progressbar"
       accessibilityLabel="Loading shop details"
     >
-      {/* Hero brand block skeleton */}
-      <View style={styles.heroSection}>
-        <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.heroLogo} />
-        <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.heroTitle} />
-        <SkeletonBlock
-          shimmerStyle={shimmerStyle}
-          style={styles.heroDescLine1}
-        />
-        <SkeletonBlock
-          shimmerStyle={shimmerStyle}
-          style={styles.heroDescLine2}
-        />
-        <SkeletonBlock
-          shimmerStyle={shimmerStyle}
-          style={styles.statusBadgePill}
-        />
+      {/* Compact horizontal header skeleton */}
+      <View style={styles.headerRow}>
+        <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.headerLogo} />
+        <View style={styles.headerTextCol}>
+          <SkeletonBlock
+            shimmerStyle={shimmerStyle}
+            style={styles.headerTitle}
+          />
+          <SkeletonBlock
+            shimmerStyle={shimmerStyle}
+            style={styles.headerTagline}
+          />
+        </View>
       </View>
 
-      {/* Three icon-first action tiles */}
-      <View style={styles.actionTileRow}>
-        <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.actionTile} />
-        <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.actionTile} />
-        <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.actionTile} />
+      {/* Shop front photo banner skeleton */}
+      <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.photoCard} />
+
+      {/* Full-width WhatsApp CTA + Call / Directions row */}
+      <View style={styles.actionsSection}>
+        <SkeletonBlock
+          shimmerStyle={shimmerStyle}
+          style={styles.primaryCtaBar}
+        />
+        <View style={styles.secondaryActionRow}>
+          <SkeletonBlock
+            shimmerStyle={shimmerStyle}
+            style={styles.secondaryCtaBar}
+          />
+          <SkeletonBlock
+            shimmerStyle={shimmerStyle}
+            style={styles.secondaryCtaBar}
+          />
+        </View>
       </View>
 
-      {/* Merged Visit us card skeleton */}
+      {/* Address + collapsible hours card skeleton */}
       <View
         style={[
           styles.card,
@@ -60,78 +71,28 @@ function ShopScreenSkeletonComponent({
           },
         ]}
       >
-        <View style={styles.visitHeaderRow}>
+        <View style={styles.addressLines}>
           <SkeletonBlock
             shimmerStyle={shimmerStyle}
-            style={styles.visitTitleBar}
+            style={styles.bodyLineMed}
           />
           <SkeletonBlock
             shimmerStyle={shimmerStyle}
-            style={styles.visitPhoneBar}
+            style={styles.bodyLineFull}
           />
-        </View>
-
-        <View style={styles.infoRow}>
-          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.iconBox} />
-          <View style={styles.infoTextCol}>
-            <SkeletonBlock
-              shimmerStyle={shimmerStyle}
-              style={styles.labelBar}
-            />
-            <SkeletonBlock
-              shimmerStyle={shimmerStyle}
-              style={styles.bodyLineMed}
-            />
-          </View>
+          <SkeletonBlock
+            shimmerStyle={shimmerStyle}
+            style={styles.bodyLineShort}
+          />
         </View>
 
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
-        <View style={styles.infoRow}>
-          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.iconBox} />
-          <View style={styles.infoTextCol}>
-            <SkeletonBlock
-              shimmerStyle={shimmerStyle}
-              style={styles.labelBar}
-            />
-            <SkeletonBlock
-              shimmerStyle={shimmerStyle}
-              style={styles.bodyLineFull}
-            />
-            <SkeletonBlock
-              shimmerStyle={shimmerStyle}
-              style={styles.bodyLineMed}
-            />
-            <SkeletonBlock
-              shimmerStyle={shimmerStyle}
-              style={styles.bodyLineShort}
-            />
-          </View>
-        </View>
-
-        <View style={styles.utilityRow}>
-          <SkeletonBlock
-            shimmerStyle={shimmerStyle}
-            style={styles.utilityBtnBar}
-          />
-          <SkeletonBlock
-            shimmerStyle={shimmerStyle}
-            style={styles.utilityBtnBar}
-          />
-        </View>
+        <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.hoursLine} />
       </View>
 
-      {/* Spread the word footer buttons */}
-      <View style={styles.utilityRow}>
-        <SkeletonBlock
-          shimmerStyle={shimmerStyle}
-          style={styles.utilityBtnBar}
-        />
-        <SkeletonBlock
-          shimmerStyle={shimmerStyle}
-          style={styles.utilityBtnBar}
-        />
-      </View>
+      {/* Footer bar skeleton */}
+      <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.footerBar} />
     </ScrollView>
   );
 }
@@ -141,46 +102,53 @@ export const ShopScreenSkeleton = memo(ShopScreenSkeletonComponent);
 const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: screenPadding.compact,
-    paddingTop: spacing.lg,
+    paddingTop: spacing.md,
     gap: spacing.md,
   },
-  heroSection: {
+  headerRow: {
+    flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
+    gap: spacing.sm + 4,
   },
-  heroLogo: {
-    width: 80,
-    height: 80,
-    borderRadius: 20,
+  headerLogo: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
   },
-  heroTitle: {
-    width: 170,
-    height: 32,
-    borderRadius: 8,
+  headerTextCol: {
+    flex: 1,
+    gap: 6,
   },
-  heroDescLine1: {
-    width: "84%",
-    height: 15,
+  headerTitle: {
+    width: 150,
+    height: 24,
     borderRadius: 6,
   },
-  heroDescLine2: {
-    width: "62%",
+  headerTagline: {
+    width: 120,
     height: 15,
-    borderRadius: 6,
+    borderRadius: 5,
   },
-  statusBadgePill: {
-    height: 30,
-    width: 176,
-    borderRadius: radius.full,
-    marginTop: spacing.xs,
+  photoCard: {
+    height: 152,
+    borderRadius: radius.md,
+    width: "100%",
   },
-  actionTileRow: {
+  actionsSection: {
+    gap: spacing.sm + 2,
+  },
+  primaryCtaBar: {
+    height: touchTarget.primaryCtaHeight,
+    borderRadius: radius.md,
+    width: "100%",
+  },
+  secondaryActionRow: {
     flexDirection: "row",
     gap: spacing.sm + 2,
   },
-  actionTile: {
+  secondaryCtaBar: {
     flex: 1,
-    height: 74,
+    height: touchTarget.primaryCtaHeight,
     borderRadius: radius.md,
   },
   card: {
@@ -189,65 +157,35 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.md,
   },
-  visitHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  visitTitleBar: {
-    width: 72,
-    height: 20,
-    borderRadius: 6,
-  },
-  visitPhoneBar: {
-    width: 112,
-    height: 15,
-    borderRadius: 6,
-  },
-  infoRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.sm + 4,
-  },
-  iconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.sm,
-  },
-  infoTextCol: {
-    flex: 1,
-    gap: 6,
-  },
-  labelBar: {
-    height: 13,
-    width: 96,
-    borderRadius: 5,
+  addressLines: {
+    gap: 8,
   },
   bodyLineFull: {
     height: 15,
-    width: "92%",
+    width: "90%",
     borderRadius: 6,
   },
   bodyLineMed: {
-    height: 15,
-    width: "74%",
+    height: 16,
+    width: "76%",
     borderRadius: 6,
   },
   bodyLineShort: {
     height: 15,
-    width: "54%",
+    width: "60%",
     borderRadius: 6,
   },
   divider: {
     height: StyleSheet.hairlineWidth,
   },
-  utilityRow: {
-    flexDirection: "row",
-    gap: spacing.sm + 2,
+  hoursLine: {
+    height: 18,
+    width: "70%",
+    borderRadius: 6,
   },
-  utilityBtnBar: {
-    flex: 1,
-    height: touchTarget.minIcon,
+  footerBar: {
+    height: touchTarget.minIcon + 2,
     borderRadius: radius.md,
+    width: "100%",
   },
 });

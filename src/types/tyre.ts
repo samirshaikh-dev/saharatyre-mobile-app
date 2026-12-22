@@ -128,6 +128,7 @@ export interface ShopConfig {
   address: string;
   mapUrl: string;
   googleReviewUrl: string;
+  photoUrl?: string | null;
   openingHours: ShopOpeningHours;
   serviceAreas: string[];
   perks: ShopPerksConfig;

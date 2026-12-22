@@ -16,10 +16,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import logoSource from "@/assets/images/logo.png";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { PressableScale } from "@/components/ui/PressableScale";
+import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
 import { SkeletonBlock, useSkeletonShimmer } from "@/components/ui/Skeleton";
 import {
-  SHOP_DESCRIPTION,
+  DEFAULT_SHOP_CONFIG,
+  SHOP_TAGLINE,
   getShopOpenStatus,
   getTodayHoursSummary,
   type ShopOpenStatus,
@@ -41,24 +43,40 @@ import {
 } from "@/theme";
 import { triggerLightHaptic, triggerSuccessHaptic } from "@/utils/haptics";
 
-interface FormattedAddressLines {
-  line1: string;
-  landmarkLine: string | null;
-  line3: string | null;
+interface LandmarkFirstAddress {
+  landmarkLine: string;
+  buildingLine: string | null;
+  areaLine: string | null;
+}
+
+function normalizeToken(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
 /**
- * Splits a comma-separated shop address into 3 scannable lines,
- * isolating the landmark segment (e.g. "Char Rasta, near CNG Pump") for bold emphasis.
+ * Formats a comma-separated address landmark-first so locals can locate the
+ * shop at a glance, stripping redundant occurrences of the shop name.
  */
-function formatAddressLines(address: string): FormattedAddressLines {
+function formatLandmarkFirstAddress(
+  address: string,
+  shopName: string
+): LandmarkFirstAddress {
+  const normalizedShop = normalizeToken(shopName);
   const parts = address
     .split(",")
     .map((part) => part.trim())
-    .filter(Boolean);
+    .filter((part) => {
+      if (!part) return false;
+      if (!normalizedShop) return true;
+      return normalizeToken(part) !== normalizedShop;
+    });
 
-  if (parts.length < 5) {
-    return { line1: address, landmarkLine: null, line3: null };
+  if (parts.length < 4) {
+    return {
+      landmarkLine: parts.join(", ") || address,
+      buildingLine: null,
+      areaLine: null,
+    };
   }
 
   const landmarkIndex = parts.findIndex((part) =>
@@ -67,17 +85,19 @@ function formatAddressLines(address: string): FormattedAddressLines {
 
   if (landmarkIndex >= 1 && landmarkIndex < parts.length - 1) {
     const landmarkStart = Math.max(1, landmarkIndex - 1);
-    const line1 = parts.slice(0, landmarkStart).join(", ");
-    const landmarkLine = parts.slice(landmarkStart, landmarkIndex + 1).join(", ");
-    const line3 = parts.slice(landmarkIndex + 1).join(", ");
-    return { line1, landmarkLine, line3 };
+    const buildingLine = parts.slice(0, landmarkStart).join(", ") || null;
+    const landmarkLine = parts
+      .slice(landmarkStart, landmarkIndex + 1)
+      .join(", ");
+    const areaLine = parts.slice(landmarkIndex + 1).join(", ") || null;
+    return { landmarkLine, buildingLine, areaLine };
   }
 
   const third = Math.ceil(parts.length / 3);
   return {
-    line1: parts.slice(0, third).join(", "),
-    landmarkLine: parts.slice(third, third * 2).join(", "),
-    line3: parts.slice(third * 2).join(", ") || null,
+    landmarkLine: parts.slice(0, third).join(", "),
+    buildingLine: parts.slice(third, third * 2).join(", ") || null,
+    areaLine: parts.slice(third * 2).join(", ") || null,
   };
 }
 
@@ -103,6 +123,7 @@ export function ShopScreen() {
   );
   const [hoursExpanded, setHoursExpanded] = useState(false);
   const [copiedAddress, setCopiedAddress] = useState(false);
+  const [failedPhotoUrl, setFailedPhotoUrl] = useState<string | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -114,8 +135,8 @@ export function ShopScreen() {
   }, []);
 
   const addressLines = useMemo(
-    () => formatAddressLines(shopConfig.address),
-    [shopConfig.address]
+    () => formatLandmarkFirstAddress(shopConfig.address, shopConfig.name),
+    [shopConfig.address, shopConfig.name]
   );
 
   useFocusEffect(
@@ -235,11 +256,14 @@ export function ShopScreen() {
     }
   };
 
-  const tabBarReserve =
-    scrollTabBar && scrollTabBar.tabBarHeightPx > 0
-      ? scrollTabBar.tabBarHeightPx
-      : 72 + insets.bottom;
+  const tabBarReserve = Math.max(
+    scrollTabBar?.tabBarHeightPx ?? 0,
+    84 + insets.bottom
+  );
   const bottomPadding = tabBarReserve + spacing.xl;
+
+  const photoUrl = shopConfig.photoUrl || DEFAULT_SHOP_CONFIG.photoUrl || null;
+  const hasPhoto = Boolean(photoUrl && failedPhotoUrl !== photoUrl);
 
   return (
     <Screen edges={["top"]}>
@@ -255,49 +279,97 @@ export function ShopScreen() {
             },
           ]}
         >
-          {/* Shop Identity Hero */}
-          <View style={styles.heroSection}>
+          {/* Compact Header: Logo + Shop Name + One-Line Tagline */}
+          <View style={styles.headerRow}>
             <View
               style={[
-                styles.heroLogoTile,
+                styles.headerLogoTile,
                 {
                   backgroundColor: colors.logoBackdrop,
                   borderColor: colors.border,
-                  shadowColor: colors.neumorphicShadow,
                 },
               ]}
             >
               <Image
                 source={logoSource}
-                style={styles.heroLogo}
+                style={styles.headerLogo}
                 contentFit="contain"
                 accessibilityLabel={`${shopConfig.name} logo`}
               />
             </View>
+            <View style={styles.headerTextCol}>
+              <Text
+                accessibilityRole="header"
+                style={[
+                  typography.title,
+                  styles.headerTitle,
+                  { color: colors.text },
+                ]}
+                numberOfLines={1}
+              >
+                {shopConfig.name}
+              </Text>
+              <Text
+                style={[
+                  typography.caption,
+                  styles.headerTagline,
+                  { color: colors.textMuted },
+                ]}
+                numberOfLines={1}
+              >
+                {SHOP_TAGLINE}
+              </Text>
+            </View>
+          </View>
 
-            <Text
-              accessibilityRole="header"
-              style={[
-                typography.display,
-                styles.heroTitle,
-                { color: colors.text },
-              ]}
-            >
-              {shopConfig.name}
-            </Text>
+          {/* Shop Front Photo + Live Open/Closed Pill */}
+          <View
+            style={[
+              styles.photoCard,
+              {
+                backgroundColor: colors.backgroundSubtle,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            {hasPhoto && photoUrl ? (
+              <Image
+                source={{ uri: photoUrl }}
+                style={styles.photoImage}
+                contentFit="cover"
+                onError={() => setFailedPhotoUrl(photoUrl)}
+                accessibilityLabel={`${shopConfig.name} shop front in ${shopConfig.city}`}
+              />
+            ) : (
+              <View style={styles.photoFallback}>
+                <View
+                  style={[
+                    styles.photoFallbackBadge,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <AppIcon
+                    name="storefront-outline"
+                    size={28}
+                    color={colors.primaryText}
+                  />
+                </View>
+                <Text
+                  style={[
+                    typography.caption,
+                    styles.photoFallbackText,
+                    { color: colors.textMuted },
+                  ]}
+                >
+                  {addressLines.landmarkLine} · {shopConfig.city}
+                </Text>
+              </View>
+            )}
 
-            <Text
-              style={[
-                typography.body,
-                styles.heroDescription,
-                { color: colors.textMuted },
-              ]}
-            >
-              {SHOP_DESCRIPTION}
-            </Text>
-
-            {/* Live Open / Closed Status Pill */}
-            <View style={styles.heroStatusWrap}>
+            <View style={styles.photoStatusOverlay}>
               {statusLoading ? (
                 <SkeletonBlock
                   shimmerStyle={shimmerStyle}
@@ -308,9 +380,9 @@ export function ShopScreen() {
                   style={[
                     styles.openBadge,
                     {
-                      backgroundColor: openStatus.isOpen
-                        ? colors.successSoft
-                        : colors.backgroundSubtle,
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                      shadowColor: colors.neumorphicShadow,
                     },
                   ]}
                   accessibilityRole="text"
@@ -322,7 +394,7 @@ export function ShopScreen() {
                       {
                         backgroundColor: openStatus.isOpen
                           ? colors.success
-                          : colors.textSecondary,
+                          : colors.textMuted,
                       },
                     ]}
                   />
@@ -345,86 +417,83 @@ export function ShopScreen() {
             </View>
           </View>
 
-          {/* Icon-First Three-Action Row: Call · Directions · WhatsApp */}
-          <View style={styles.actionTileRow}>
-            <PressableScale
-              onPress={handleCall}
-              accessibilityRole="button"
-              accessibilityLabel={`Call ${shopConfig.name} at ${shopConfig.displayPhone}`}
-              style={[
-                styles.actionTile,
-                {
-                  backgroundColor: colors.primary,
-                },
-              ]}
-            >
-              <AppIcon name="phone" size={24} color={colors.onPrimary} />
-              <Text
-                style={[
-                  typography.bodyMedium,
-                  styles.actionTileLabel,
-                  { color: colors.onPrimary },
-                ]}
-                numberOfLines={1}
-              >
-                Call
-              </Text>
-            </PressableScale>
-
-            <PressableScale
-              onPress={handleDirections}
-              accessibilityRole="button"
-              accessibilityLabel="Open directions in Maps"
-              style={[
-                styles.actionTile,
-                styles.actionTileOutlined,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                  shadowColor: colors.neumorphicShadow,
-                },
-              ]}
-            >
-              <AppIcon
-                name="directions"
-                size={24}
-                color={colors.primaryText}
-              />
-              <Text
-                style={[
-                  typography.bodyMedium,
-                  styles.actionTileLabel,
-                  { color: colors.text },
-                ]}
-                numberOfLines={1}
-              >
-                Directions
-              </Text>
-            </PressableScale>
-
-            <PressableScale
+          {/* Primary WhatsApp CTA + Outlined Call & Directions Row */}
+          <View style={styles.actionsSection}>
+            <PrimaryButton
+              label="WhatsApp us"
+              variant="whatsapp"
+              icon="whatsapp"
               onPress={handleWhatsApp}
-              accessibilityRole="button"
               accessibilityLabel={`Message ${shopConfig.name} on WhatsApp`}
-              style={[
-                styles.actionTile,
-                {
-                  backgroundColor: colors.whatsapp,
-                },
-              ]}
-            >
-              <AppIcon name="whatsapp" size={24} color={colors.onWhatsapp} />
-              <Text
+            />
+
+            <View style={styles.secondaryActionRow}>
+              <PressableScale
+                onPress={handleCall}
+                accessibilityRole="button"
+                accessibilityLabel={`Call ${shopConfig.name} at ${shopConfig.displayPhone}`}
                 style={[
-                  typography.bodyMedium,
-                  styles.actionTileLabel,
-                  { color: colors.onWhatsapp },
+                  styles.outlinedActionBtn,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                  },
                 ]}
-                numberOfLines={1}
               >
-                WhatsApp
-              </Text>
-            </PressableScale>
+                <AppIcon name="phone" size={20} color={colors.primaryText} />
+                <View style={styles.callTextCol}>
+                  <Text
+                    style={[
+                      typography.bodyMedium,
+                      styles.outlinedActionLabel,
+                      { color: colors.text },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    Call
+                  </Text>
+                  <Text
+                    style={[
+                      styles.callPhoneSubtext,
+                      tabularNums,
+                      { color: colors.textMuted },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {shopConfig.displayPhone}
+                  </Text>
+                </View>
+              </PressableScale>
+
+              <PressableScale
+                onPress={handleDirections}
+                accessibilityRole="button"
+                accessibilityLabel="Open directions in Maps"
+                style={[
+                  styles.outlinedActionBtn,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name="directions"
+                  size={22}
+                  color={colors.primaryText}
+                />
+                <Text
+                  style={[
+                    typography.bodyMedium,
+                    styles.outlinedActionLabel,
+                    { color: colors.text },
+                  ]}
+                  numberOfLines={1}
+                >
+                  Directions
+                </Text>
+              </PressableScale>
+            </View>
           </View>
 
           {shopConfigError ? (
@@ -495,7 +564,7 @@ export function ShopScreen() {
             </View>
           ) : null}
 
-          {/* Merged "Visit us" Card: Collapsible Hours + Address + Copy / Maps */}
+          {/* Address (Landmark-First) + Collapsible Hours Card */}
           <View
             style={[
               styles.infoCard,
@@ -505,36 +574,75 @@ export function ShopScreen() {
               },
             ]}
           >
-            <View style={styles.visitHeaderRow}>
-              <Text
-                style={[
-                  typography.bodyMedium,
-                  styles.cardHeading,
-                  { color: colors.text },
-                ]}
-              >
-                Visit us
-              </Text>
+            {/* Address Block */}
+            <View style={styles.addressSection}>
+              <View style={styles.infoRow}>
+                <View style={styles.inlineIconWrap}>
+                  <AppIcon
+                    name="map-marker-outline"
+                    size={22}
+                    color={colors.primaryText}
+                  />
+                </View>
+                <View style={styles.addressTextCol}>
+                  <Text
+                    style={[
+                      typography.bodyMedium,
+                      styles.landmarkLine,
+                      { color: colors.text },
+                    ]}
+                  >
+                    {addressLines.landmarkLine}
+                  </Text>
+                  {addressLines.buildingLine ? (
+                    <Text style={[typography.body, { color: colors.text }]}>
+                      {addressLines.buildingLine}
+                    </Text>
+                  ) : null}
+                  {addressLines.areaLine ? (
+                    <Text
+                      style={[typography.body, { color: colors.textMuted }]}
+                    >
+                      {addressLines.areaLine}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+
               <PressableScale
-                onPress={handleCall}
+                onPress={() => void handleCopyAddress()}
                 accessibilityRole="button"
-                accessibilityLabel={`Call ${shopConfig.displayPhone}`}
-                hitSlop={8}
+                accessibilityLabel={
+                  copiedAddress
+                    ? "Shop address copied to clipboard"
+                    : "Copy shop address"
+                }
+                style={styles.copyTextBtn}
               >
+                {copiedAddress ? (
+                  <AppIcon name="check" size={16} color={colors.success} />
+                ) : null}
                 <Text
                   style={[
                     typography.caption,
-                    tabularNums,
-                    styles.visitPhoneText,
-                    { color: colors.textMuted },
+                    styles.copyTextLabel,
+                    {
+                      color: copiedAddress
+                        ? colors.success
+                        : colors.primaryText,
+                    },
                   ]}
                 >
-                  {shopConfig.displayPhone}
+                  {copiedAddress ? "Copied" : "Copy address"}
                 </Text>
               </PressableScale>
             </View>
 
-            {/* Collapsible Today's Hours */}
+            <View
+              style={[styles.divider, { backgroundColor: colors.border }]}
+            />
+
+            {/* Collapsible Hours Row */}
             <PressableScale
               onPress={handleToggleHours}
               accessibilityRole="button"
@@ -544,59 +652,43 @@ export function ShopScreen() {
               } full week hours`}
               style={styles.hoursToggleRow}
             >
-              <View
-                style={[
-                  styles.infoIconBox,
-                  { backgroundColor: colors.accentSoft },
-                ]}
-              >
+              <View style={styles.inlineIconWrap}>
                 <AppIcon
                   name="clock-outline"
                   size={20}
                   color={colors.primaryText}
                 />
               </View>
-              <View style={styles.infoTextCol}>
+              <View style={styles.todayHoursLine}>
                 <Text
-                  style={[styles.sectionLabel, { color: colors.textMuted }]}
+                  style={[
+                    typography.bodyMedium,
+                    styles.todayPrefix,
+                    { color: colors.text },
+                  ]}
                 >
-                  Opening Hours
-                  {shopConfig.openingHours.isPlaceholder
-                    ? " (Placeholder)"
-                    : ""}
+                  Today
                 </Text>
-                <View style={styles.todayHoursLine}>
-                  <Text
-                    style={[
-                      typography.bodyMedium,
-                      styles.todayPrefix,
-                      { color: colors.text },
-                    ]}
-                  >
-                    Today
-                  </Text>
-                  <Text
-                    style={[
-                      typography.bodyMedium,
-                      tabularNums,
-                      {
-                        color: todayHours.isClosed
-                          ? colors.textMuted
-                          : colors.text,
-                      },
-                    ]}
-                  >
-                    {todayHours.rangeLabel}
-                  </Text>
-                </View>
+                <Text
+                  style={[
+                    typography.body,
+                    tabularNums,
+                    styles.todayRange,
+                    {
+                      color: todayHours.isClosed
+                        ? colors.textMuted
+                        : colors.text,
+                    },
+                  ]}
+                >
+                  {todayHours.rangeLabel}
+                </Text>
               </View>
-              <View style={styles.chevronWrap}>
-                <AppIcon
-                  name={hoursExpanded ? "chevron-up" : "chevron-down"}
-                  size={22}
-                  color={colors.textMuted}
-                />
-              </View>
+              <AppIcon
+                name={hoursExpanded ? "chevron-up" : "chevron-down"}
+                size={22}
+                color={colors.textMuted}
+              />
             </PressableScale>
 
             {hoursExpanded ? (
@@ -673,187 +765,66 @@ export function ShopScreen() {
                 </View>
               </View>
             ) : null}
-
-            <View
-              style={[styles.divider, { backgroundColor: colors.border }]}
-            />
-
-            {/* Shop Address with Bold Landmark */}
-            <View style={styles.infoRow}>
-              <View
-                style={[
-                  styles.infoIconBox,
-                  { backgroundColor: colors.accentSoft },
-                ]}
-              >
-                <AppIcon
-                  name="map-marker-outline"
-                  size={20}
-                  color={colors.primaryText}
-                />
-              </View>
-              <View style={styles.infoTextCol}>
-                <Text
-                  style={[styles.sectionLabel, { color: colors.textMuted }]}
-                >
-                  Shop Address
-                </Text>
-                <View style={styles.addressLines}>
-                  <Text style={[typography.body, { color: colors.text }]}>
-                    {addressLines.line1}
-                  </Text>
-                  {addressLines.landmarkLine ? (
-                    <Text
-                      style={[
-                        typography.bodyMedium,
-                        styles.landmarkLine,
-                        { color: colors.text },
-                      ]}
-                    >
-                      {addressLines.landmarkLine}
-                    </Text>
-                  ) : null}
-                  {addressLines.line3 ? (
-                    <Text style={[typography.body, { color: colors.text }]}>
-                      {addressLines.line3}
-                    </Text>
-                  ) : null}
-                </View>
-              </View>
-            </View>
-
-            {/* Copy Address & Open in Maps */}
-            <View style={styles.visitActionRow}>
-              <PressableScale
-                onPress={() => void handleCopyAddress()}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  copiedAddress
-                    ? "Shop address copied to clipboard"
-                    : "Copy shop address"
-                }
-                style={[
-                  styles.visitActionBtn,
-                  {
-                    backgroundColor: copiedAddress
-                      ? colors.successSoft
-                      : colors.backgroundSubtle,
-                    borderColor: copiedAddress
-                      ? colors.success
-                      : colors.border,
-                  },
-                ]}
-              >
-                <AppIcon
-                  name={copiedAddress ? "check" : "content-copy"}
-                  size={18}
-                  color={copiedAddress ? colors.success : colors.textSecondary}
-                />
-                <Text
-                  style={[
-                    typography.caption,
-                    styles.visitActionLabel,
-                    {
-                      color: copiedAddress ? colors.success : colors.text,
-                    },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {copiedAddress ? "Copied" : "Copy address"}
-                </Text>
-              </PressableScale>
-
-              <PressableScale
-                onPress={handleDirections}
-                accessibilityRole="button"
-                accessibilityLabel="Open shop location in Maps"
-                style={[
-                  styles.visitActionBtn,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                <AppIcon
-                  name="open-in-new"
-                  size={18}
-                  color={colors.primaryText}
-                />
-                <Text
-                  style={[
-                    typography.caption,
-                    styles.visitActionLabel,
-                    { color: colors.primaryText },
-                  ]}
-                  numberOfLines={1}
-                >
-                  Open in Maps
-                </Text>
-              </PressableScale>
-            </View>
           </View>
 
-          {/* Footer: Spread the word */}
-          <View style={styles.footerSection}>
-            <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
-              Spread the word
-            </Text>
-            <View style={styles.utilityRow}>
-              <PressableScale
-                onPress={handleRateOnGoogle}
-                accessibilityRole="button"
-                accessibilityLabel="Rate SaharaTyre on Google"
+          {/* Compact Footer Bar: Rate us | Share shop */}
+          <View
+            style={[
+              styles.footerBar,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <PressableScale
+              onPress={handleRateOnGoogle}
+              accessibilityRole="button"
+              accessibilityLabel="Rate SaharaTyre on Google"
+              style={styles.footerBtn}
+            >
+              <AppIcon name="star-outline" size={20} color={colors.warning} />
+              <Text
                 style={[
-                  styles.utilityBtn,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                  },
+                  typography.caption,
+                  styles.footerLabel,
+                  { color: colors.text },
                 ]}
+                numberOfLines={1}
               >
-                <AppIcon name="star-outline" size={20} color={colors.warning} />
-                <Text
-                  style={[
-                    typography.caption,
-                    styles.utilityLabel,
-                    { color: colors.text },
-                  ]}
-                  numberOfLines={1}
-                >
-                  Rate us
-                </Text>
-              </PressableScale>
+                Rate us
+              </Text>
+            </PressableScale>
 
-              <PressableScale
-                onPress={() => void handleShareShop()}
-                accessibilityRole="button"
-                accessibilityLabel="Share SaharaTyre shop details"
+            <View
+              style={[
+                styles.footerDivider,
+                { backgroundColor: colors.border },
+              ]}
+            />
+
+            <PressableScale
+              onPress={() => void handleShareShop()}
+              accessibilityRole="button"
+              accessibilityLabel="Share SaharaTyre shop details"
+              style={styles.footerBtn}
+            >
+              <AppIcon
+                name="share-variant-outline"
+                size={20}
+                color={colors.primaryText}
+              />
+              <Text
                 style={[
-                  styles.utilityBtn,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                  },
+                  typography.caption,
+                  styles.footerLabel,
+                  { color: colors.text },
                 ]}
+                numberOfLines={1}
               >
-                <AppIcon
-                  name="share-variant-outline"
-                  size={20}
-                  color={colors.primaryText}
-                />
-                <Text
-                  style={[
-                    typography.caption,
-                    styles.utilityLabel,
-                    { color: colors.text },
-                  ]}
-                  numberOfLines={1}
-                >
-                  Share shop
-                </Text>
-              </PressableScale>
-            </View>
+                Share shop
+              </Text>
+            </PressableScale>
           </View>
         </ScrollView>
       )}
@@ -864,48 +835,73 @@ export function ShopScreen() {
 const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: screenPadding.compact,
-    paddingTop: spacing.lg,
+    paddingTop: spacing.md,
     gap: spacing.md,
   },
-  heroSection: {
+  headerRow: {
+    flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: spacing.xs,
-    gap: spacing.sm,
+    gap: spacing.sm + 4,
   },
-  heroLogoTile: {
-    width: 80,
-    height: 80,
-    borderRadius: 20,
+  headerLogoTile: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
     borderWidth: 1,
-    padding: 8,
+    padding: 5,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: spacing.xs,
-    ...Platform.select({
-      ios: {
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.14,
-        shadowRadius: 8,
-      },
-      android: {
-        elevation: 3,
-      },
-    }),
   },
-  heroLogo: {
+  headerLogo: {
     width: "100%",
     height: "100%",
   },
-  heroTitle: {
-    textAlign: "center",
+  headerTextCol: {
+    flex: 1,
+    gap: 2,
   },
-  heroDescription: {
-    textAlign: "center",
-    maxWidth: 340,
+  headerTitle: {
+    fontSize: 23,
+    lineHeight: 28,
   },
-  heroStatusWrap: {
-    marginTop: spacing.xs,
+  headerTagline: {
+    fontSize: 14,
+    lineHeight: 19,
+  },
+  photoCard: {
+    height: 152,
+    width: "100%",
+    borderRadius: radius.md,
+    borderWidth: 1,
+    overflow: "hidden",
+    justifyContent: "center",
     alignItems: "center",
+  },
+  photoImage: {
+    width: "100%",
+    height: "100%",
+  },
+  photoFallback: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    paddingBottom: spacing.lg,
+  },
+  photoFallbackBadge: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  photoFallbackText: {
+    fontWeight: "600",
+  },
+  photoStatusOverlay: {
+    position: "absolute",
+    left: spacing.sm + 4,
+    bottom: spacing.sm + 4,
   },
   statusBadgeSkeleton: {
     width: 176,
@@ -916,9 +912,20 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 7,
-    paddingHorizontal: spacing.sm + 6,
+    paddingHorizontal: spacing.sm + 4,
     paddingVertical: 6,
     borderRadius: radius.full,
+    borderWidth: 1,
+    ...Platform.select({
+      ios: {
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.14,
+        shadowRadius: 4,
+      },
+      android: {
+        elevation: 2,
+      },
+    }),
   },
   openDot: {
     width: 8,
@@ -928,37 +935,37 @@ const styles = StyleSheet.create({
   openBadgeText: {
     fontWeight: "700",
   },
-  actionTileRow: {
+  actionsSection: {
+    gap: spacing.sm + 2,
+  },
+  secondaryActionRow: {
     flexDirection: "row",
     gap: spacing.sm + 2,
   },
-  actionTile: {
+  outlinedActionBtn: {
     flex: 1,
-    minHeight: 74,
+    minHeight: touchTarget.primaryCtaHeight,
     borderRadius: radius.md,
-    paddingVertical: spacing.sm + 4,
-    paddingHorizontal: spacing.xs + 2,
+    borderWidth: 1,
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: spacing.xs + 2,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: spacing.sm,
   },
-  actionTileOutlined: {
-    borderWidth: 1,
-    ...Platform.select({
-      ios: {
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.12,
-        shadowRadius: 5,
-      },
-      android: {
-        elevation: 2,
-      },
-    }),
-  },
-  actionTileLabel: {
-    fontSize: 14,
-    lineHeight: 18,
+  outlinedActionLabel: {
     fontWeight: "700",
+    lineHeight: 20,
+  },
+  callTextCol: {
+    alignItems: "flex-start",
+    flexShrink: 1,
+  },
+  callPhoneSubtext: {
+    fontSize: 11.5,
+    lineHeight: 14,
+    fontWeight: "600",
   },
   noticeBox: {
     flexDirection: "row",
@@ -984,30 +991,55 @@ const styles = StyleSheet.create({
   infoCard: {
     borderRadius: radius.md,
     borderWidth: 1,
-    padding: spacing.md,
-    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xs + 2,
   },
-  visitHeaderRow: {
+  addressSection: {
+    gap: 2,
+  },
+  infoRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.sm + 2,
+  },
+  inlineIconWrap: {
+    width: 24,
+    alignItems: "center",
+    paddingTop: 1,
+  },
+  addressTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  landmarkLine: {
+    fontWeight: "700",
+  },
+  copyTextBtn: {
+    alignSelf: "flex-end",
+    minHeight: touchTarget.minIcon,
+    paddingHorizontal: spacing.xs,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm,
+    justifyContent: "flex-end",
+    gap: 5,
   },
-  cardHeading: {
+  copyTextLabel: {
+    fontSize: 14,
     fontWeight: "700",
-    fontSize: 17,
-    lineHeight: 22,
   },
-  visitPhoneText: {
-    fontWeight: "600",
+  divider: {
+    height: StyleSheet.hairlineWidth,
   },
   hoursToggleRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm + 4,
-    minHeight: touchTarget.minIcon,
+    gap: spacing.sm + 2,
+    minHeight: touchTarget.minIcon + 4,
+    paddingVertical: spacing.xs,
   },
   todayHoursLine: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
@@ -1016,16 +1048,15 @@ const styles = StyleSheet.create({
   todayPrefix: {
     fontWeight: "700",
   },
-  chevronWrap: {
-    paddingLeft: spacing.xs,
-    alignItems: "center",
-    justifyContent: "center",
+  todayRange: {
+    fontWeight: "500",
   },
   expandedHoursBox: {
     borderRadius: radius.sm,
     borderWidth: 1,
     paddingHorizontal: spacing.sm + 4,
     paddingVertical: spacing.sm + 2,
+    marginBottom: spacing.sm + 2,
     gap: 6,
   },
   hoursLine: {
@@ -1040,76 +1071,28 @@ const styles = StyleSheet.create({
   hoursRange: {
     fontWeight: "600",
   },
-  infoRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.sm + 4,
-  },
-  infoIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: radius.sm,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  infoTextCol: {
-    flex: 1,
-    gap: 3,
-  },
-  sectionLabel: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: "600",
-    letterSpacing: 0.1,
-  },
-  addressLines: {
-    gap: 2,
-  },
-  landmarkLine: {
-    fontWeight: "700",
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-  },
-  visitActionRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  visitActionBtn: {
-    flex: 1,
-    minHeight: touchTarget.minIcon,
-    borderRadius: radius.sm + 2,
-    borderWidth: 1,
-    paddingHorizontal: spacing.sm + 4,
+  footerBar: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.xs + 2,
-  },
-  visitActionLabel: {
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  footerSection: {
-    gap: spacing.sm,
-    paddingTop: spacing.xs,
-  },
-  utilityRow: {
-    flexDirection: "row",
-    gap: spacing.sm + 2,
-  },
-  utilityBtn: {
-    flex: 1,
-    minHeight: touchTarget.minIcon,
     borderRadius: radius.md,
     borderWidth: 1,
+    minHeight: touchTarget.minIcon + 2,
+    overflow: "hidden",
+  },
+  footerBtn: {
+    flex: 1,
+    minHeight: touchTarget.minIcon + 2,
     paddingHorizontal: spacing.sm + 4,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.xs + 2,
   },
-  utilityLabel: {
+  footerDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 24,
+  },
+  footerLabel: {
     fontWeight: "700",
     fontSize: 14,
   },

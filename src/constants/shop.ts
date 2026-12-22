@@ -32,10 +32,15 @@ export const BAG_PAYMENT_NOTE =
   "No online payment. Pay at our Vapi shop or on delivery.";
 
 /**
- * Brand description displayed in the Shop screen hero block.
+ * Concise one-line tagline shown in the Shop screen header.
+ */
+export const SHOP_TAGLINE = "18+ years in Vapi";
+
+/**
+ * Brand description kept for reference/share copy.
  */
 export const SHOP_DESCRIPTION =
-  "Built on Trust, Grown by Experience. Over 18+ years of honest service, and thousands of happy customers in Vapi GIDC and beyond.";
+  "Built on Trust, Grown by Experience. 18+ years of honest service and thousands of happy customers in Vapi GIDC and beyond.";
 
 /**
  * Bundled fallback SaharaTyre Vapi shop details.
@@ -54,6 +59,8 @@ export const DEFAULT_SHOP_CONFIG: ShopConfig = {
   mapUrl: env.shopMapUrl || "https://share.google/5EZf1xR2nxaHTDKNr",
   googleReviewUrl:
     env.shopReviewUrl || "https://g.page/r/CesxP4aUFF1iEBM/review",
+  photoUrl:
+    env.shopPhotoUrl || "https://sahara-tyre.vercel.app/og-image.png",
   openingHours: {
     timeZone: "Asia/Kolkata",
     summary:
