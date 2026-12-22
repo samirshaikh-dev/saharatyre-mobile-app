@@ -9,7 +9,6 @@ import {
   radius,
   spacing,
   tabularNums,
-  touchTarget,
   typography,
 } from "@/theme";
 import type { InquiryItem, Tyre } from "@/types/tyre";
@@ -19,12 +18,14 @@ interface InquiryItemRowProps {
   item: InquiryItem;
   onIncrement: (tyre: Tyre) => void;
   onDecrement: (tyreId: string) => void;
+  showDivider?: boolean;
 }
 
 function InquiryItemRowComponent({
   item,
   onIncrement,
   onDecrement,
+  showDivider = false,
 }: InquiryItemRowProps) {
   const { colors } = useTheme();
   const { tyre, quantity } = item;
@@ -36,10 +37,10 @@ function InquiryItemRowComponent({
   return (
     <View
       style={[
-        styles.card,
-        {
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
+        styles.row,
+        showDivider && {
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: colors.border,
         },
       ]}
     >
@@ -58,49 +59,86 @@ function InquiryItemRowComponent({
             transition={150}
           />
         ) : (
-          <AppIcon name="tire" size={34} color={colors.textMuted} />
+          <AppIcon name="tire" size={32} color={colors.textMuted} />
         )}
       </View>
 
-      {/* Right: Size headline, brand/model, consistent prices, stepper */}
+      {/* Right: Size, brand/model, and single-line price + stepper */}
       <View style={styles.rightCol}>
-        <View style={styles.topRow}>
-          <View style={styles.titleBlock}>
-            <View style={styles.sizeRow}>
-              <Text
-                style={[
-                  typography.sizeHeadline,
-                  tabularNums,
-                  styles.sizeText,
-                  { color: colors.text },
-                ]}
-                numberOfLines={1}
-              >
-                {tyre.size}
-              </Text>
-              {tyre.condition === "used" || tyre.condition === "remold" ? (
-                <View
-                  style={[styles.usedBadge, { backgroundColor: colors.usedBg }]}
-                >
-                  <Text
-                    style={[styles.usedBadgeText, { color: colors.onUsed }]}
-                  >
-                    {tyre.condition === "remold" ? "Remold" : "Used"}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-
+        <View style={styles.titleBlock}>
+          <View style={styles.sizeRow}>
             <Text
               style={[
-                typography.bodyMedium,
-                styles.brandModel,
-                { color: colors.textSecondary },
+                typography.sizeHeadline,
+                tabularNums,
+                styles.sizeText,
+                { color: colors.text },
               ]}
               numberOfLines={1}
             >
-              {tyre.brand} {tyre.model}
+              {tyre.size}
             </Text>
+            {tyre.condition === "used" || tyre.condition === "remold" ? (
+              <View
+                style={[styles.usedBadge, { backgroundColor: colors.usedBg }]}
+              >
+                <Text style={[styles.usedBadgeText, { color: colors.onUsed }]}>
+                  {tyre.condition === "remold" ? "Remold" : "Used"}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          <Text
+            style={[
+              typography.body,
+              styles.brandModel,
+              { color: colors.textSecondary },
+            ]}
+            numberOfLines={1}
+          >
+            {tyre.brand} {tyre.model}
+          </Text>
+        </View>
+
+        <View style={styles.bottomRow}>
+          <View style={styles.priceBlock}>
+            {isPriced ? (
+              <>
+                <Text
+                  style={[
+                    typography.specPill,
+                    tabularNums,
+                    styles.lineTotalText,
+                    { color: colors.text },
+                  ]}
+                >
+                  {formatINR(lineTotal)}
+                </Text>
+                {quantity > 1 ? (
+                  <Text
+                    style={[
+                      typography.caption,
+                      tabularNums,
+                      styles.unitPriceText,
+                      { color: colors.textMuted },
+                    ]}
+                  >
+                    {formatINR(unitPrice)} each
+                  </Text>
+                ) : null}
+              </>
+            ) : (
+              <Text
+                style={[
+                  typography.specPill,
+                  styles.lineTotalText,
+                  { color: colors.primaryText },
+                ]}
+              >
+                Ask Price
+              </Text>
+            )}
           </View>
 
           <View
@@ -116,7 +154,7 @@ function InquiryItemRowComponent({
             <PressableScale
               onPress={() => onDecrement(tyre.id)}
               haptic="light"
-              hitSlop={{ top: 4, bottom: 4, left: 6, right: 2 }}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 2 }}
               accessibilityRole="button"
               accessibilityLabel={
                 isLastUnit
@@ -144,7 +182,7 @@ function InquiryItemRowComponent({
             <PressableScale
               onPress={() => onIncrement(tyre)}
               haptic="light"
-              hitSlop={{ top: 4, bottom: 4, left: 2, right: 6 }}
+              hitSlop={{ top: 6, bottom: 6, left: 2, right: 6 }}
               accessibilityRole="button"
               accessibilityLabel={`Increase quantity of ${tyre.brand} ${tyre.model}`}
               style={styles.stepperBtn}
@@ -152,50 +190,6 @@ function InquiryItemRowComponent({
               <AppIcon name="plus" size={18} color={colors.primaryText} />
             </PressableScale>
           </View>
-        </View>
-
-        {/* Consistent price row: muted unit price on left, bold line total on right */}
-        <View style={styles.priceRow}>
-          {isPriced ? (
-            <>
-              <Text
-                style={[
-                  typography.caption,
-                  tabularNums,
-                  { color: colors.textMuted },
-                ]}
-              >
-                {formatINR(unitPrice)} each
-              </Text>
-              <Text
-                style={[
-                  typography.specPill,
-                  tabularNums,
-                  styles.lineTotalText,
-                  { color: colors.text },
-                ]}
-              >
-                {formatINR(lineTotal)}
-              </Text>
-            </>
-          ) : (
-            <>
-              <Text
-                style={[typography.caption, { color: colors.textMuted }]}
-              >
-                WhatsApp quote
-              </Text>
-              <Text
-                style={[
-                  typography.specPill,
-                  styles.lineTotalText,
-                  { color: colors.primaryText },
-                ]}
-              >
-                Ask Price
-              </Text>
-            </>
-          )}
         </View>
       </View>
     </View>
@@ -205,17 +199,16 @@ function InquiryItemRowComponent({
 export const InquiryItemRow = memo(InquiryItemRowComponent);
 
 const styles = StyleSheet.create({
-  card: {
+  row: {
     flexDirection: "row",
-    borderRadius: radius.md,
-    borderWidth: 1,
-    padding: spacing.sm + 4,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 4,
     gap: spacing.sm + 4,
     alignItems: "center",
   },
   imageBox: {
-    width: 72,
-    height: 72,
+    width: 68,
+    height: 68,
     borderRadius: radius.sm + 2,
     overflow: "hidden",
     alignItems: "center",
@@ -227,16 +220,9 @@ const styles = StyleSheet.create({
   },
   rightCol: {
     flex: 1,
-    gap: spacing.sm,
-  },
-  topRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: spacing.sm,
+    gap: spacing.xs + 2,
   },
   titleBlock: {
-    flex: 1,
     gap: 2,
   },
   sizeRow: {
@@ -262,8 +248,28 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     fontWeight: "600",
   },
+  bottomRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    marginTop: 2,
+  },
+  priceBlock: {
+    flexShrink: 1,
+    gap: 1,
+  },
+  lineTotalText: {
+    fontSize: 17,
+    lineHeight: 21,
+    fontWeight: "800",
+  },
+  unitPriceText: {
+    fontSize: 12,
+    lineHeight: 16,
+  },
   stepper: {
-    minHeight: touchTarget.minIcon,
+    minHeight: 40,
     borderRadius: radius.full,
     borderWidth: 1,
     flexDirection: "row",
@@ -272,17 +278,17 @@ const styles = StyleSheet.create({
     ...Platform.select({
       ios: {
         shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.16,
+        shadowOpacity: 0.14,
         shadowRadius: 4,
       },
       android: {
-        elevation: 2,
+        elevation: 1,
       },
     }),
   },
   stepperBtn: {
     width: 36,
-    minHeight: touchTarget.minIcon,
+    minHeight: 40,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -290,16 +296,5 @@ const styles = StyleSheet.create({
     minWidth: 24,
     textAlign: "center",
     fontSize: 15,
-  },
-  priceRow: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-  },
-  lineTotalText: {
-    fontSize: 17,
-    lineHeight: 22,
-    fontWeight: "800",
   },
 });

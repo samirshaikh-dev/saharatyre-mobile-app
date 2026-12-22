@@ -19,41 +19,29 @@ function InquiryRowSkeleton({
   return (
     <View
       style={[
-        styles.rowCard,
+        styles.row,
         {
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: colors.border,
         },
       ]}
     >
       <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.thumb} />
 
       <View style={styles.rowRight}>
-        <View style={styles.rowTop}>
-          <View style={styles.titleCol}>
-            <SkeletonBlock
-              shimmerStyle={shimmerStyle}
-              style={styles.sizeBar}
-            />
-            <SkeletonBlock
-              shimmerStyle={shimmerStyle}
-              style={styles.brandBar}
-            />
-          </View>
-          <SkeletonBlock
-            shimmerStyle={shimmerStyle}
-            style={styles.stepperPill}
-          />
+        <View style={styles.titleCol}>
+          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.sizeBar} />
+          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.brandBar} />
         </View>
 
-        <View style={styles.priceRow}>
-          <SkeletonBlock
-            shimmerStyle={shimmerStyle}
-            style={styles.unitPriceBar}
-          />
+        <View style={styles.bottomRow}>
           <SkeletonBlock
             shimmerStyle={shimmerStyle}
             style={styles.lineTotalBar}
+          />
+          <SkeletonBlock
+            shimmerStyle={shimmerStyle}
+            style={styles.stepperPill}
           />
         </View>
       </View>
@@ -77,12 +65,26 @@ function InquiryScreenSkeletonComponent({
       accessibilityRole="progressbar"
       accessibilityLabel="Loading your bag"
     >
-      <View style={styles.section}>
+      {/* Unified items card skeleton */}
+      <View
+        style={[
+          styles.itemsCard,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.border,
+          },
+        ]}
+      >
         <InquiryRowSkeleton shimmerStyle={shimmerStyle} />
-        <InquiryRowSkeleton shimmerStyle={shimmerStyle} />
+        <View style={styles.addMoreLink}>
+          <SkeletonBlock
+            shimmerStyle={shimmerStyle}
+            style={styles.addMoreBar}
+          />
+        </View>
       </View>
 
-      {/* Free fitting switch card skeleton */}
+      {/* Merged free fitting card skeleton */}
       <View
         style={[
           styles.fittingCard,
@@ -92,7 +94,7 @@ function InquiryScreenSkeletonComponent({
           },
         ]}
       >
-        <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.iconCircle} />
+        <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.iconTile} />
         <View style={styles.fittingCopy}>
           <SkeletonBlock
             shimmerStyle={shimmerStyle}
@@ -100,13 +102,26 @@ function InquiryScreenSkeletonComponent({
           />
           <SkeletonBlock
             shimmerStyle={shimmerStyle}
-            style={styles.fittingSubBar}
+            style={styles.progressBar}
           />
         </View>
-        <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.switchPill} />
       </View>
 
-      {/* Total card skeleton */}
+      {/* Area chips skeleton */}
+      <View style={styles.areaSection}>
+        <SkeletonBlock
+          shimmerStyle={shimmerStyle}
+          style={styles.areaHeadingBar}
+        />
+        <View style={styles.chipsRow}>
+          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.chipBar} />
+          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.chipBar} />
+          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.chipBar} />
+          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.chipBar} />
+        </View>
+      </View>
+
+      {/* 3-row total card skeleton */}
       <View
         style={[
           styles.totalCard,
@@ -116,21 +131,21 @@ function InquiryScreenSkeletonComponent({
           },
         ]}
       >
-        <View style={styles.totalRow}>
+        <View style={styles.summaryRow}>
+          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.labelBar} />
+          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.valueBar} />
+        </View>
+        <View style={styles.summaryRow}>
+          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.labelBar} />
+          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.valueBar} />
+        </View>
+        <View style={styles.summaryRow}>
+          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.labelBar} />
           <SkeletonBlock
             shimmerStyle={shimmerStyle}
-            style={styles.totalLabelBar}
+            style={styles.totalValueBar}
           />
-          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.savePill} />
         </View>
-        <SkeletonBlock
-          shimmerStyle={shimmerStyle}
-          style={styles.totalAmountBar}
-        />
-        <SkeletonBlock
-          shimmerStyle={shimmerStyle}
-          style={styles.progressBar}
-        />
       </View>
     </ScrollView>
   );
@@ -143,129 +158,135 @@ const styles = StyleSheet.create({
     padding: screenPadding.compact,
     gap: spacing.md,
   },
-  section: {
-    gap: spacing.sm + 2,
-  },
-  rowCard: {
-    flexDirection: "row",
+  itemsCard: {
     borderRadius: radius.md,
     borderWidth: 1,
-    padding: spacing.sm + 4,
+    overflow: "hidden",
+  },
+  row: {
+    flexDirection: "row",
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 4,
     gap: spacing.sm + 4,
     alignItems: "center",
   },
   thumb: {
-    width: 72,
-    height: 72,
+    width: 68,
+    height: 68,
     borderRadius: radius.sm + 2,
   },
   rowRight: {
     flex: 1,
-    gap: spacing.sm,
-  },
-  rowTop: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: spacing.sm,
+    gap: spacing.xs + 4,
   },
   titleCol: {
-    flex: 1,
     gap: 6,
   },
   sizeBar: {
-    height: 20,
-    width: "65%",
+    height: 19,
+    width: "55%",
     borderRadius: 6,
   },
   brandBar: {
-    height: 15,
-    width: "82%",
+    height: 14,
+    width: "78%",
     borderRadius: 6,
   },
-  stepperPill: {
-    width: 96,
-    height: touchTarget.minIcon,
-    borderRadius: radius.full,
-  },
-  priceRow: {
+  bottomRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-  },
-  unitPriceBar: {
-    height: 14,
-    width: 74,
-    borderRadius: 5,
   },
   lineTotalBar: {
     height: 20,
     width: 68,
     borderRadius: 6,
   },
+  stepperPill: {
+    width: 96,
+    height: 40,
+    borderRadius: radius.full,
+  },
+  addMoreLink: {
+    minHeight: touchTarget.minIcon,
+    paddingHorizontal: spacing.md,
+    justifyContent: "center",
+  },
+  addMoreBar: {
+    height: 16,
+    width: 128,
+    borderRadius: 6,
+  },
   fittingCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm + 2,
+    gap: spacing.sm + 4,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 4,
     borderRadius: radius.md,
     borderWidth: 1,
   },
-  iconCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: radius.full,
+  iconTile: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.sm,
   },
   fittingCopy: {
     flex: 1,
-    gap: 6,
+    gap: 8,
   },
   fittingTitleBar: {
     height: 16,
-    width: "62%",
+    width: "70%",
     borderRadius: 6,
   },
-  fittingSubBar: {
-    height: 13,
-    width: "46%",
-    borderRadius: 5,
+  progressBar: {
+    height: 7,
+    width: "100%",
+    borderRadius: radius.full,
   },
-  switchPill: {
-    width: 48,
-    height: 28,
+  areaSection: {
+    gap: spacing.sm,
+  },
+  areaHeadingBar: {
+    height: 16,
+    width: 84,
+    borderRadius: 6,
+  },
+  chipsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  chipBar: {
+    height: touchTarget.minIcon,
+    width: 78,
     borderRadius: radius.full,
   },
   totalCard: {
     padding: spacing.md,
     borderRadius: radius.md,
     borderWidth: 1,
-    gap: spacing.sm,
+    gap: spacing.sm + 2,
   },
-  totalRow: {
+  summaryRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  totalLabelBar: {
-    height: 16,
-    width: 48,
+  labelBar: {
+    height: 15,
+    width: 72,
     borderRadius: 6,
   },
-  savePill: {
-    height: 24,
-    width: 82,
-    borderRadius: radius.full,
+  valueBar: {
+    height: 15,
+    width: 64,
+    borderRadius: 6,
   },
-  totalAmountBar: {
-    height: 32,
-    width: 128,
-    borderRadius: 8,
-  },
-  progressBar: {
-    height: 7,
-    width: "100%",
-    borderRadius: radius.full,
-    marginTop: spacing.xs,
+  totalValueBar: {
+    height: 22,
+    width: 80,
+    borderRadius: 6,
   },
 });

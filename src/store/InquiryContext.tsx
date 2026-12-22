@@ -61,6 +61,7 @@ interface InquiryContextValue {
   updateCustomerDetails: (next: CustomerOrderDetails) => void;
   rememberVehicleFilter: (filter: VehicleFilter) => void;
   reconcileBagWithValidation: (result: BagValidationResult) => void;
+  restoreItems: (snapshot: InquiryItem[]) => void;
   clearBag: () => void;
 }
 
@@ -254,6 +255,10 @@ export function InquiryProvider({ children }: PropsWithChildren) {
     []
   );
 
+  const restoreItems = useCallback((snapshot: InquiryItem[]) => {
+    setItems(snapshot);
+  }, []);
+
   const clearBag = useCallback(() => {
     setItems([]);
   }, []);
@@ -283,6 +288,7 @@ export function InquiryProvider({ children }: PropsWithChildren) {
       updateCustomerDetails,
       rememberVehicleFilter,
       reconcileBagWithValidation,
+      restoreItems,
       clearBag,
     }),
     [
@@ -303,6 +309,7 @@ export function InquiryProvider({ children }: PropsWithChildren) {
       updateCustomerDetails,
       rememberVehicleFilter,
       reconcileBagWithValidation,
+      restoreItems,
       clearBag,
     ]
   );

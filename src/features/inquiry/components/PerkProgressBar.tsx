@@ -1,8 +1,6 @@
 import { useEffect } from "react";
 import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import Animated, {
-  FadeIn,
-  FadeOut,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -18,9 +16,9 @@ interface PerkProgressBarProps {
 }
 
 /**
- * Progress-to-perk bar for the real Vapi shop offer (Free Fitting on 2+ tyres).
- * Shown ONLY while the offer is still locked; hides once unlocked so the
- * free-fitting toggle card is the single source of truth.
+ * Single source-of-truth card for the Vapi shop Free Fitting perk (2+ tyres).
+ * - Below threshold: shows remaining tyres needed + animated progress bar + count (e.g. 1/2).
+ * - At or above threshold: turns green and confirms "Free fitting added" automatically.
  */
 export function PerkProgressBar({ totalTyres }: PerkProgressBarProps) {
   const { colors } = useTheme();
@@ -32,7 +30,7 @@ export function PerkProgressBar({ totalTyres }: PerkProgressBarProps) {
     typeof rawThreshold === "number" && rawThreshold > 0 ? rawThreshold : 0;
   const ratio =
     threshold > 0 ? Math.max(0, Math.min(totalTyres / threshold, 1)) : 0;
-  const isLocked = threshold > 0 && totalTyres < threshold;
+  const isUnlocked = threshold > 0 && totalTyres >= threshold;
 
   const progress = useSharedValue(ratio);
   const trackWidth = useSharedValue(0);
@@ -63,72 +61,155 @@ export function PerkProgressBar({ totalTyres }: PerkProgressBarProps) {
     };
   });
 
-  if (!isLocked) return null;
+  if (threshold <= 0) return null;
 
-  const remaining = threshold - totalTyres;
+  const remaining = Math.max(0, threshold - totalTyres);
+
+  if (isUnlocked) {
+    return (
+      <View
+        accessibilityLiveRegion="polite"
+        style={[
+          styles.card,
+          {
+            backgroundColor: colors.successSoft,
+            borderColor: colors.success,
+          },
+        ]}
+      >
+        <View
+          style={[styles.iconTile, { backgroundColor: colors.success }]}
+          accessible={false}
+        >
+          <AppIcon name="check" size={20} color={colors.onWhatsapp} />
+        </View>
+        <View style={styles.copy}>
+          <Text
+            style={[
+              typography.bodyMedium,
+              styles.unlockedTitle,
+              { color: colors.success },
+            ]}
+          >
+            Free fitting added
+          </Text>
+          <Text style={[typography.caption, { color: colors.textSecondary }]}>
+            Included at our Vapi shop
+          </Text>
+        </View>
+      </View>
+    );
+  }
 
   return (
-    <Animated.View
-      entering={motionEnabled ? FadeIn.duration(motion.duration.tap) : undefined}
-      exiting={motionEnabled ? FadeOut.duration(motion.duration.tap) : undefined}
-      style={styles.wrap}
+    <View
+      accessibilityLiveRegion="polite"
+      style={[
+        styles.card,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+        },
+      ]}
     >
-      <View style={styles.labelRow}>
-        <AppIcon
-          name="wrench-outline"
-          size={15}
-          color={colors.primaryText}
-        />
-        <Text
-          style={[
-            typography.caption,
-            tabularNums,
-            styles.label,
-            { color: colors.textSecondary },
-          ]}
-        >
-          Add {remaining} more {remaining === 1 ? "tyre" : "tyres"} for free
-          fitting
-        </Text>
+      <View
+        style={[styles.iconTile, { backgroundColor: colors.accentSoft }]}
+        accessible={false}
+      >
+        <AppIcon name="wrench-outline" size={20} color={colors.primaryText} />
       </View>
 
-      <View
-        onLayout={handleTrackLayout}
-        style={[styles.track, { backgroundColor: colors.backgroundSubtle }]}
-        accessibilityRole="progressbar"
-        accessibilityValue={{
-          min: 0,
-          max: threshold,
-          now: totalTyres,
-        }}
-      >
-        <Animated.View
+      <View style={styles.copy}>
+        <Text
           style={[
-            styles.fill,
-            fillAnimatedStyle,
-            { backgroundColor: colors.primary },
+            typography.bodyMedium,
+            styles.lockedTitle,
+            tabularNums,
+            { color: colors.text },
           ]}
-        />
+        >
+          Add {remaining} more for{" "}
+          <Text style={{ color: colors.primaryText, fontWeight: "800" }}>
+            FREE fitting
+          </Text>
+        </Text>
+
+        <View style={styles.progressRow}>
+          <View
+            onLayout={handleTrackLayout}
+            style={[
+              styles.track,
+              { backgroundColor: colors.backgroundSubtle },
+            ]}
+            accessibilityRole="progressbar"
+            accessibilityValue={{
+              min: 0,
+              max: threshold,
+              now: totalTyres,
+            }}
+          >
+            <Animated.View
+              style={[
+                styles.fill,
+                fillAnimatedStyle,
+                { backgroundColor: colors.primary },
+              ]}
+            />
+          </View>
+          <Text
+            style={[
+              typography.caption,
+              tabularNums,
+              styles.ratioText,
+              { color: colors.textSecondary },
+            ]}
+          >
+            {totalTyres}/{threshold}
+          </Text>
+        </View>
       </View>
-    </Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    gap: spacing.xs + 2,
-    marginTop: spacing.xs,
-  },
-  labelRow: {
+  card: {
     flexDirection: "row",
     alignItems: "center",
+    gap: spacing.sm + 4,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 4,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  iconTile: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  copy: {
+    flex: 1,
     gap: 6,
   },
-  label: {
+  lockedTitle: {
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: "600",
-    flexShrink: 1,
+  },
+  unlockedTitle: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "700",
+  },
+  progressRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
   },
   track: {
+    flex: 1,
     height: 7,
     borderRadius: radius.full,
     overflow: "hidden",
@@ -140,5 +221,9 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     borderRadius: radius.full,
+  },
+  ratioText: {
+    fontWeight: "700",
+    fontSize: 13,
   },
 });

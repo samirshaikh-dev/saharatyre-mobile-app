@@ -7,7 +7,6 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import { AppIcon } from "@/components/ui/AppIcon";
 import { PressableScale } from "@/components/ui/PressableScale";
 import { useMotionEnabled, useTheme } from "@/hooks";
 import { useShopConfig } from "@/store";
@@ -56,6 +55,7 @@ function AreaChip({ area, isSelected, onPress }: AreaChipProps) {
   return (
     <PressableScale
       onPress={onPress}
+      haptic="light"
       accessibilityRole="button"
       accessibilityState={{ selected: isSelected }}
       accessibilityLabel={`Vapi area ${area}`}
@@ -63,7 +63,7 @@ function AreaChip({ area, isSelected, onPress }: AreaChipProps) {
       <Animated.View style={[styles.chip, chipAnimStyle]}>
         <Text
           style={[
-            typography.bodyMedium,
+            typography.caption,
             styles.chipLabel,
             { color: isSelected ? colors.onPrimary : colors.text },
           ]}
@@ -84,18 +84,11 @@ export function VapiAreaChips({
 
   return (
     <View style={styles.section}>
-      <View style={styles.headerRow}>
-        <AppIcon
-          name="map-marker-outline"
-          size={18}
-          color={colors.primary}
-        />
-        <Text
-          style={[typography.bodyMedium, styles.heading, { color: colors.text }]}
-        >
-          Your Vapi Area (1-Tap)
-        </Text>
-      </View>
+      <Text
+        style={[typography.bodyMedium, styles.heading, { color: colors.text }]}
+      >
+        Your area
+      </Text>
 
       <View style={styles.chipsRow}>
         {shopConfig.serviceAreas.map((area) => {
@@ -118,12 +111,9 @@ const styles = StyleSheet.create({
   section: {
     gap: spacing.sm,
   },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
   heading: {
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: "700",
   },
   chipsRow: {
@@ -133,14 +123,15 @@ const styles = StyleSheet.create({
   },
   chip: {
     minHeight: touchTarget.minIcon,
-    minWidth: 84,
     paddingHorizontal: spacing.md,
     borderRadius: radius.full,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   chipLabel: {
+    fontSize: 14,
+    lineHeight: 18,
     fontWeight: "700",
   },
 });

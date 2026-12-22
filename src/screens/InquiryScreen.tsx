@@ -1,11 +1,9 @@
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Alert,
   Platform,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   View,
   type LayoutChangeEvent,
@@ -22,11 +20,11 @@ import { AppIcon } from "@/components/ui/AppIcon";
 import { PressableScale } from "@/components/ui/PressableScale";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Screen } from "@/components/ui/Screen";
-import { StatusPill } from "@/components/ui/StatusPill";
 import { InquiryItemRow } from "@/features/inquiry/components/InquiryItemRow";
 import { InquiryScreenSkeleton } from "@/features/inquiry/components/InquiryScreenSkeleton";
 import { OrderDetailsSheet } from "@/features/inquiry/components/OrderDetailsSheet";
 import { PerkProgressBar } from "@/features/inquiry/components/PerkProgressBar";
+import { VapiAreaChips } from "@/features/inquiry/components/VapiAreaChips";
 import { useMotionEnabled, useTheme } from "@/hooks";
 import { createIdempotencyKey } from "@/services/api/client";
 import { createBagInquiry, validateBagItems } from "@/services/inquiryApi";
@@ -42,11 +40,17 @@ import {
   touchTarget,
   typography,
 } from "@/theme";
-import type { CustomerOrderDetails } from "@/types/tyre";
+import type { CustomerOrderDetails, InquiryItem, Tyre } from "@/types/tyre";
 import { safeGoBack } from "@/utils/navigation";
 import { formatINR, openWhatsAppInquiry } from "@/utils/whatsapp";
 
 const BAG_VALIDATION_STALE_MS = 5 * 60 * 1000;
+const UNDO_TIMEOUT_MS = 5500;
+
+interface UndoState {
+  message: string;
+  snapshot: InquiryItem[];
+}
 
 interface InquiryScreenProps {
   isTabScreen?: boolean;
@@ -61,14 +65,15 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
   const {
     items,
     totals,
+    selectedArea,
     customerDetails,
-    freeFittingEnabled,
     hydrated,
     addTyre,
     decrementTyre,
-    setFreeFittingEnabled,
+    setSelectedArea,
     updateCustomerDetails,
     reconcileBagWithValidation,
+    restoreItems,
     clearBag,
   } = useInquiry();
 
@@ -78,7 +83,36 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
   const [dockHeight, setDockHeight] = useState(104);
   const [handoffSuccess, setHandoffSuccess] = useState(false);
   const [handoffError, setHandoffError] = useState<string | null>(null);
+  const [undoState, setUndoState] = useState<UndoState | null>(null);
   const lastValidatedAtRef = useRef<number>(0);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const dismissUndo = useCallback(() => {
+    if (undoTimerRef.current) {
+      clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    setUndoState(null);
+  }, []);
+
+  const showUndo = useCallback((message: string, snapshot: InquiryItem[]) => {
+    if (undoTimerRef.current) {
+      clearTimeout(undoTimerRef.current);
+    }
+    setUndoState({ message, snapshot });
+    undoTimerRef.current = setTimeout(() => {
+      undoTimerRef.current = null;
+      setUndoState(null);
+    }, UNDO_TIMEOUT_MS);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current) {
+        clearTimeout(undoTimerRef.current);
+      }
+    };
+  }, []);
 
   const runBagValidation = useCallback(
     async (currentItems: typeof items): Promise<boolean> => {
@@ -163,23 +197,41 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
     }
   };
 
-  const handleConfirmClearBag = () => {
+  const handleClearBag = () => {
     if (items.length === 0) return;
+    const snapshot = [...items];
+    haptics.light();
+    clearBag();
+    showUndo("Bag cleared", snapshot);
+  };
 
-    if (Platform.OS === "web") {
-      if (
-        typeof window !== "undefined" &&
-        window.confirm("Remove all tyres from your bag?")
-      ) {
-        clearBag();
+  const handleIncrementTyre = useCallback(
+    (tyre: Tyre) => {
+      dismissUndo();
+      addTyre(tyre);
+    },
+    [addTyre, dismissUndo]
+  );
+
+  const handleDecrementTyre = useCallback(
+    (tyreId: string) => {
+      const target = items.find((entry) => entry.tyre.id === tyreId);
+      if (target && target.quantity === 1) {
+        const snapshot = [...items];
+        decrementTyre(tyreId);
+        showUndo(`Removed ${target.tyre.brand} ${target.tyre.model}`, snapshot);
+        return;
       }
-      return;
-    }
+      decrementTyre(tyreId);
+    },
+    [decrementTyre, items, showUndo]
+  );
 
-    Alert.alert("Clear bag?", "Remove all tyres from your bag?", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Clear bag", style: "destructive", onPress: clearBag },
-    ]);
+  const handleUndo = () => {
+    if (!undoState) return;
+    haptics.light();
+    restoreItems(undoState.snapshot);
+    dismissUndo();
   };
 
   const handleOpenOrderDetails = async () => {
@@ -204,8 +256,7 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
     haptics.success();
     setHandoffSuccess(true);
 
-    const freeFittingApplied =
-      totals.qualifiesForFreeFitting && freeFittingEnabled;
+    const freeFittingApplied = totals.qualifiesForFreeFitting;
     const idempotencyKey = createIdempotencyKey();
     const minDelayMs = motionEnabled ? motion.duration.handoff : 0;
 
@@ -245,18 +296,14 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
     })();
   };
 
-  const freeFittingThreshold = shopConfig.perks.freeFittingTyreThreshold;
-  const hasFreeFittingPerk =
-    typeof freeFittingThreshold === "number" && freeFittingThreshold > 0;
-  const isFreeFittingActive =
-    hasFreeFittingPerk && totals.qualifiesForFreeFitting && freeFittingEnabled;
-  const remainingForFreeFitting = hasFreeFittingPerk
-    ? Math.max(0, freeFittingThreshold - totals.totalTyres)
-    : 0;
-
   const tyreCountLabel = `${totals.totalTyres} ${
     totals.totalTyres === 1 ? "tyre" : "tyres"
   }`;
+
+  const showSavingsBreakdown =
+    totals.estimatedTotal > 0 &&
+    totals.totalSavings > 0 &&
+    totals.mrpTotal > totals.estimatedTotal;
 
   const ctaLabel =
     totals.estimatedTotal > 0
@@ -306,27 +353,23 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
 
         <View
           style={[
-            styles.headerCenter,
-            isTabScreen && styles.headerLeftAligned,
+            styles.headerTitleWrap,
+            !isTabScreen && styles.headerCentered,
           ]}
         >
-          <Text style={[typography.title, { color: colors.text }]}>
-            Your Bag
-          </Text>
           <Text
-            style={[
-              typography.caption,
-              tabularNums,
-              { color: colors.textSecondary },
-            ]}
+            style={[typography.title, tabularNums, { color: colors.text }]}
+            numberOfLines={1}
           >
-            {hydrated ? `${tyreCountLabel} selected` : "Loading bag…"}
+            {hydrated && items.length > 0
+              ? `Your bag (${tyreCountLabel})`
+              : "Your bag"}
           </Text>
         </View>
 
         {hydrated && items.length > 0 ? (
           <PressableScale
-            onPress={handleConfirmClearBag}
+            onPress={handleClearBag}
             accessibilityRole="button"
             accessibilityLabel="Clear bag"
             style={styles.clearBagBtn}
@@ -338,7 +381,7 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
                 { color: colors.danger },
               ]}
             >
-              Clear bag
+              Clear
             </Text>
           </PressableScale>
         ) : !isTabScreen ? (
@@ -383,14 +426,24 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
               { paddingBottom: scrollBottomPadding },
             ]}
           >
-            {/* Selected Tyres List + Add More Tyres */}
-            <Animated.View layout={sectionLayout} style={styles.section}>
+            {/* Unified Tyre Items Card + Inline "Add more tyres" link */}
+            <Animated.View
+              layout={sectionLayout}
+              style={[
+                styles.itemsCard,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
               {items.map((item) => (
                 <InquiryItemRow
                   key={item.tyre.id}
                   item={item}
-                  onIncrement={addTyre}
-                  onDecrement={decrementTyre}
+                  showDivider
+                  onIncrement={handleIncrementTyre}
+                  onDecrement={handleDecrementTyre}
                 />
               ))}
 
@@ -398,94 +451,35 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
                 onPress={handleGoBack}
                 accessibilityRole="button"
                 accessibilityLabel="Add more tyres"
-                style={[
-                  styles.addMoreRow,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                  },
-                ]}
+                style={styles.addMoreLink}
               >
-                <View style={styles.addMoreLeft}>
-                  <AppIcon name="plus" size={20} color={colors.primaryText} />
-                  <Text
-                    style={[
-                      typography.bodyMedium,
-                      styles.addMoreLabel,
-                      { color: colors.primaryText },
-                    ]}
-                  >
-                    Add more tyres
-                  </Text>
-                </View>
-                <AppIcon
-                  name="chevron-right"
-                  size={20}
-                  color={colors.primaryText}
-                />
+                <AppIcon name="plus" size={18} color={colors.primaryText} />
+                <Text
+                  style={[
+                    typography.bodyMedium,
+                    styles.addMoreLabel,
+                    { color: colors.primaryText },
+                  ]}
+                >
+                  Add more tyres
+                </Text>
               </PressableScale>
             </Animated.View>
 
-            {/* Compact Order-Level Free Fitting Switch Card */}
-            {hasFreeFittingPerk ? (
-              <Animated.View
-                layout={sectionLayout}
-                style={[
-                  styles.fittingCard,
-                  {
-                    backgroundColor: isFreeFittingActive
-                      ? colors.successSoft
-                      : colors.surface,
-                    borderColor: isFreeFittingActive
-                      ? colors.success
-                      : colors.border,
-                    opacity: totals.qualifiesForFreeFitting ? 1 : 0.72,
-                  },
-                ]}
-              >
-                <AppIcon
-                  name={isFreeFittingActive ? "check-circle" : "wrench-outline"}
-                  size={22}
-                  color={isFreeFittingActive ? colors.success : colors.textMuted}
-                />
+            {/* Single Merged Free Fitting Offer Card */}
+            <Animated.View layout={sectionLayout}>
+              <PerkProgressBar totalTyres={totals.totalTyres} />
+            </Animated.View>
 
-                <View style={styles.fittingCopy}>
-                  <Text
-                    style={[
-                      typography.bodyMedium,
-                      styles.fittingTitle,
-                      { color: colors.text },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    Free fitting at Vapi shop
-                  </Text>
-                  {!totals.qualifiesForFreeFitting ? (
-                    <Text
-                      style={[
-                        typography.caption,
-                        { color: colors.textSecondary },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      Add {remainingForFreeFitting} more{" "}
-                      {remainingForFreeFitting === 1 ? "tyre" : "tyres"} to unlock
-                    </Text>
-                  ) : null}
-                </View>
+            {/* One-Tap Vapi Area Chips */}
+            <Animated.View layout={sectionLayout}>
+              <VapiAreaChips
+                selectedArea={selectedArea}
+                onSelectArea={setSelectedArea}
+              />
+            </Animated.View>
 
-                <Switch
-                  value={isFreeFittingActive}
-                  onValueChange={setFreeFittingEnabled}
-                  disabled={!totals.qualifiesForFreeFitting}
-                  trackColor={{ false: colors.border, true: colors.success }}
-                  thumbColor={colors.onPrimary}
-                  accessibilityLabel="Free fitting at Vapi shop"
-                />
-              </Animated.View>
-            ) : null}
-
-            {/* Compact Total Card with Struck-Through MRP & Locked-Only Progress Bar */}
+            {/* Simplified 3-Row Total Card */}
             <Animated.View
               layout={sectionLayout}
               style={[
@@ -496,27 +490,73 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
                 },
               ]}
             >
-              <View style={styles.totalRow}>
+              {showSavingsBreakdown ? (
+                <>
+                  <View style={styles.summaryRow}>
+                    <Text
+                      style={[
+                        typography.body,
+                        { color: colors.textSecondary },
+                      ]}
+                    >
+                      MRP
+                    </Text>
+                    <Text
+                      style={[
+                        typography.body,
+                        tabularNums,
+                        { color: colors.textSecondary },
+                      ]}
+                    >
+                      {formatINR(totals.mrpTotal)}
+                    </Text>
+                  </View>
+
+                  <View style={styles.summaryRow}>
+                    <Text
+                      style={[
+                        typography.body,
+                        styles.savingsText,
+                        { color: colors.success },
+                      ]}
+                    >
+                      You save
+                    </Text>
+                    <Text
+                      style={[
+                        typography.body,
+                        tabularNums,
+                        styles.savingsText,
+                        { color: colors.success },
+                      ]}
+                    >
+                      {"\u2212"}
+                      {formatINR(totals.totalSavings)}
+                    </Text>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.summaryDivider,
+                      { backgroundColor: colors.border },
+                    ]}
+                  />
+                </>
+              ) : null}
+
+              <View style={styles.summaryRow}>
                 <Text
                   style={[
                     typography.bodyMedium,
-                    { color: colors.textSecondary },
+                    styles.totalLabel,
+                    { color: colors.text },
                   ]}
                 >
                   Total
                 </Text>
-                {totals.totalSavings > 0 ? (
-                  <StatusPill
-                    label={`Save ${formatINR(totals.totalSavings)}`}
-                    tone="warning"
-                  />
-                ) : null}
-              </View>
-
-              <View style={styles.totalAmountRow}>
                 <Text
                   style={[
-                    typography.display,
+                    typography.priceCard,
                     tabularNums,
                     { color: colors.text },
                   ]}
@@ -525,22 +565,7 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
                     ? `${formatINR(totals.estimatedTotal)}${totals.hasQuoteOnlyItems ? " + quote" : ""}`
                     : "Quote on WhatsApp"}
                 </Text>
-                {totals.totalSavings > 0 &&
-                totals.mrpTotal > totals.estimatedTotal ? (
-                  <Text
-                    style={[
-                      typography.bodyMedium,
-                      tabularNums,
-                      styles.mrpTotalText,
-                      { color: colors.textMuted },
-                    ]}
-                  >
-                    {formatINR(totals.mrpTotal)}
-                  </Text>
-                ) : null}
               </View>
-
-              <PerkProgressBar totalTyres={totals.totalTyres} />
             </Animated.View>
 
             {visibleValidationWarnings.length > 0 ? (
@@ -677,6 +702,72 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
           ) : null}
         </>
       )}
+
+      {/* Undo Snackbar (visible even after clearing the bag or removing the last tyre) */}
+      {undoState ? (
+        <Animated.View
+          entering={
+            motionEnabled ? FadeIn.duration(motion.duration.tap) : undefined
+          }
+          exiting={
+            motionEnabled ? FadeOut.duration(motion.duration.tap) : undefined
+          }
+          accessibilityLiveRegion="polite"
+          style={[
+            styles.undoWrap,
+            dockAnimatedStyle,
+            {
+              bottom:
+                items.length > 0
+                  ? dockHeight + spacing.sm
+                  : isTabScreen
+                    ? spacing.md
+                    : Math.max(insets.bottom, spacing.md),
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.undoBar,
+              {
+                backgroundColor: colors.text,
+                shadowColor: colors.neumorphicShadow,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                typography.body,
+                styles.undoMessage,
+                { color: colors.onPrimary },
+              ]}
+              numberOfLines={1}
+            >
+              {undoState.message}
+            </Text>
+            <PressableScale
+              onPress={handleUndo}
+              accessibilityRole="button"
+              accessibilityLabel="Undo"
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              style={[
+                styles.undoBtn,
+                { backgroundColor: colors.surface },
+              ]}
+            >
+              <Text
+                style={[
+                  typography.caption,
+                  styles.undoBtnLabel,
+                  { color: colors.primaryText },
+                ]}
+              >
+                Undo
+              </Text>
+            </PressableScale>
+          </View>
+        </Animated.View>
+      ) : null}
     </Screen>
   );
 }
@@ -687,7 +778,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: screenPadding.compact,
-    paddingVertical: spacing.sm + 2,
+    paddingVertical: spacing.sm,
+    minHeight: 56,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   backButton: {
@@ -698,11 +790,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  headerCenter: {
-    alignItems: "center",
+  headerTitleWrap: {
+    flex: 1,
   },
-  headerLeftAligned: {
-    alignItems: "flex-start",
+  headerCentered: {
+    alignItems: "center",
   },
   headerSpacer: {
     width: touchTarget.minIcon,
@@ -715,70 +807,50 @@ const styles = StyleSheet.create({
   },
   clearBagLabel: {
     fontWeight: "700",
-    fontSize: 14,
+    fontSize: 15,
   },
   scrollContent: {
     padding: screenPadding.compact,
     gap: spacing.md,
   },
-  section: {
-    gap: spacing.sm + 2,
+  itemsCard: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    overflow: "hidden",
   },
-  addMoreRow: {
+  addMoreLink: {
     minHeight: touchTarget.minIcon,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: spacing.xs + 2,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
-    borderRadius: radius.md,
-    borderWidth: 1,
-  },
-  addMoreLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
+    paddingVertical: spacing.sm,
   },
   addMoreLabel: {
-    fontWeight: "700",
-  },
-  fittingCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm + 2,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
-    borderRadius: radius.md,
-    borderWidth: 1,
-  },
-  fittingCopy: {
-    flex: 1,
-    gap: 1,
-  },
-  fittingTitle: {
+    fontSize: 15,
     fontWeight: "700",
   },
   totalCard: {
     padding: spacing.md,
     borderRadius: radius.md,
     borderWidth: 1,
-    gap: spacing.xs + 2,
+    gap: spacing.sm,
   },
-  totalRow: {
+  summaryRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: spacing.sm,
   },
-  totalAmountRow: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-  },
-  mrpTotalText: {
-    textDecorationLine: "line-through",
+  savingsText: {
     fontWeight: "600",
+  },
+  summaryDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 2,
+  },
+  totalLabel: {
+    fontWeight: "700",
   },
   errorBox: {
     flexDirection: "row",
@@ -832,6 +904,48 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     borderWidth: 1.5,
     elevation: 6,
+  },
+  undoWrap: {
+    position: "absolute",
+    left: screenPadding.compact,
+    right: screenPadding.compact,
+    zIndex: 15,
+  },
+  undoBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm + 4,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.sm,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    ...Platform.select({
+      ios: {
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.2,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 6,
+      },
+    }),
+  },
+  undoMessage: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  undoBtn: {
+    minHeight: 36,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  undoBtnLabel: {
+    fontSize: 14,
+    fontWeight: "700",
   },
   emptyState: {
     flex: 1,
