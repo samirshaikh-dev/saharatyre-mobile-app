@@ -25,25 +25,103 @@ function ShopScreenSkeletonComponent({
       accessibilityRole="progressbar"
       accessibilityLabel="Loading shop details"
     >
-      {/* Contact & Directions action buttons */}
-      <View style={styles.actionsSection}>
+      {/* Hero brand block skeleton */}
+      <View style={styles.heroSection}>
+        <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.heroLogo} />
+        <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.heroTitle} />
         <SkeletonBlock
           shimmerStyle={shimmerStyle}
-          style={styles.primaryCtaBar}
+          style={styles.heroDescLine1}
         />
-        <View style={styles.secondaryActionRow}>
+        <SkeletonBlock
+          shimmerStyle={shimmerStyle}
+          style={styles.heroDescLine2}
+        />
+        <SkeletonBlock
+          shimmerStyle={shimmerStyle}
+          style={styles.statusBadgePill}
+        />
+      </View>
+
+      {/* Three icon-first action tiles */}
+      <View style={styles.actionTileRow}>
+        <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.actionTile} />
+        <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.actionTile} />
+        <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.actionTile} />
+      </View>
+
+      {/* Merged Visit us card skeleton */}
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.border,
+          },
+        ]}
+      >
+        <View style={styles.visitHeaderRow}>
           <SkeletonBlock
             shimmerStyle={shimmerStyle}
-            style={styles.secondaryCtaBar}
+            style={styles.visitTitleBar}
           />
           <SkeletonBlock
             shimmerStyle={shimmerStyle}
-            style={styles.secondaryCtaBar}
+            style={styles.visitPhoneBar}
+          />
+        </View>
+
+        <View style={styles.infoRow}>
+          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.iconBox} />
+          <View style={styles.infoTextCol}>
+            <SkeletonBlock
+              shimmerStyle={shimmerStyle}
+              style={styles.labelBar}
+            />
+            <SkeletonBlock
+              shimmerStyle={shimmerStyle}
+              style={styles.bodyLineMed}
+            />
+          </View>
+        </View>
+
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+        <View style={styles.infoRow}>
+          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.iconBox} />
+          <View style={styles.infoTextCol}>
+            <SkeletonBlock
+              shimmerStyle={shimmerStyle}
+              style={styles.labelBar}
+            />
+            <SkeletonBlock
+              shimmerStyle={shimmerStyle}
+              style={styles.bodyLineFull}
+            />
+            <SkeletonBlock
+              shimmerStyle={shimmerStyle}
+              style={styles.bodyLineMed}
+            />
+            <SkeletonBlock
+              shimmerStyle={shimmerStyle}
+              style={styles.bodyLineShort}
+            />
+          </View>
+        </View>
+
+        <View style={styles.utilityRow}>
+          <SkeletonBlock
+            shimmerStyle={shimmerStyle}
+            style={styles.utilityBtnBar}
+          />
+          <SkeletonBlock
+            shimmerStyle={shimmerStyle}
+            style={styles.utilityBtnBar}
           />
         </View>
       </View>
 
-      {/* Size-helper card skeleton */}
+      {/* Lighter size-helper card skeleton */}
       <View
         style={[
           styles.card,
@@ -79,65 +157,7 @@ function ShopScreenSkeletonComponent({
         />
       </View>
 
-      {/* Shop info card skeleton (status badge + hours + address) */}
-      <View
-        style={[
-          styles.card,
-          {
-            backgroundColor: colors.surface,
-            borderColor: colors.border,
-          },
-        ]}
-      >
-        <SkeletonBlock
-          shimmerStyle={shimmerStyle}
-          style={styles.statusBadgePill}
-        />
-
-        <View style={styles.infoRow}>
-          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.iconBox} />
-          <View style={styles.infoTextCol}>
-            <SkeletonBlock
-              shimmerStyle={shimmerStyle}
-              style={styles.labelBar}
-            />
-            <SkeletonBlock
-              shimmerStyle={shimmerStyle}
-              style={styles.bodyLineFull}
-            />
-            <SkeletonBlock
-              shimmerStyle={shimmerStyle}
-              style={styles.bodyLineMed}
-            />
-          </View>
-        </View>
-
-        <View style={[styles.divider, { backgroundColor: colors.border }]} />
-
-        <View style={styles.infoRow}>
-          <SkeletonBlock shimmerStyle={shimmerStyle} style={styles.iconBox} />
-          <View style={styles.infoTextCol}>
-            <SkeletonBlock
-              shimmerStyle={shimmerStyle}
-              style={styles.labelBar}
-            />
-            <SkeletonBlock
-              shimmerStyle={shimmerStyle}
-              style={styles.bodyLineFull}
-            />
-            <SkeletonBlock
-              shimmerStyle={shimmerStyle}
-              style={styles.bodyLineMed}
-            />
-            <SkeletonBlock
-              shimmerStyle={shimmerStyle}
-              style={styles.bodyLineShort}
-            />
-          </View>
-        </View>
-      </View>
-
-      {/* Secondary utility buttons */}
+      {/* Spread the word footer buttons */}
       <View style={styles.utilityRow}>
         <SkeletonBlock
           shimmerStyle={shimmerStyle}
@@ -156,24 +176,47 @@ export const ShopScreenSkeleton = memo(ShopScreenSkeletonComponent);
 
 const styles = StyleSheet.create({
   scrollContent: {
-    padding: screenPadding.compact,
+    paddingHorizontal: screenPadding.compact,
+    paddingTop: spacing.lg,
     gap: spacing.md,
   },
-  actionsSection: {
-    gap: spacing.sm + 2,
+  heroSection: {
+    alignItems: "center",
+    gap: spacing.sm,
   },
-  primaryCtaBar: {
-    height: touchTarget.primaryCtaHeight,
-    borderRadius: radius.md,
-    width: "100%",
+  heroLogo: {
+    width: 80,
+    height: 80,
+    borderRadius: 20,
   },
-  secondaryActionRow: {
+  heroTitle: {
+    width: 170,
+    height: 32,
+    borderRadius: 8,
+  },
+  heroDescLine1: {
+    width: "84%",
+    height: 15,
+    borderRadius: 6,
+  },
+  heroDescLine2: {
+    width: "62%",
+    height: 15,
+    borderRadius: 6,
+  },
+  statusBadgePill: {
+    height: 30,
+    width: 176,
+    borderRadius: radius.full,
+    marginTop: spacing.xs,
+  },
+  actionTileRow: {
     flexDirection: "row",
     gap: spacing.sm + 2,
   },
-  secondaryCtaBar: {
+  actionTile: {
     flex: 1,
-    height: touchTarget.primaryCtaHeight,
+    height: 74,
     borderRadius: radius.md,
   },
   card: {
@@ -182,34 +225,44 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.md,
   },
+  visitHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  visitTitleBar: {
+    width: 72,
+    height: 20,
+    borderRadius: 6,
+  },
+  visitPhoneBar: {
+    width: 112,
+    height: 15,
+    borderRadius: 6,
+  },
   sizeHelperTop: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.md,
+    gap: spacing.sm + 4,
   },
   sidewallBox: {
-    width: 76,
-    height: 76,
-    borderRadius: radius.md - 4,
+    width: 66,
+    height: 66,
+    borderRadius: radius.sm + 2,
   },
   sizeHelperCopy: {
     flex: 1,
     gap: 6,
   },
   headingBar: {
-    height: 18,
-    width: "70%",
+    height: 17,
+    width: "68%",
     borderRadius: 6,
   },
   outlinedBtnBar: {
-    height: touchTarget.minIcon + 4,
+    height: touchTarget.minIcon,
     borderRadius: radius.md,
     width: "100%",
-  },
-  statusBadgePill: {
-    height: 30,
-    width: 170,
-    borderRadius: radius.full,
   },
   infoRow: {
     flexDirection: "row",
@@ -217,8 +270,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm + 4,
   },
   iconBox: {
-    width: 40,
-    height: 40,
+    width: 38,
+    height: 38,
     borderRadius: radius.sm,
   },
   infoTextCol: {

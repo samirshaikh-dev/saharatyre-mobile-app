@@ -32,6 +32,12 @@ export const BAG_PAYMENT_NOTE =
   "No online payment. Pay at our Vapi shop or on delivery.";
 
 /**
+ * Brand description displayed in the Shop screen hero block.
+ */
+export const SHOP_DESCRIPTION =
+  "Built on Trust, Grown by Experience. Over 18+ years of honest service, and thousands of happy customers in Vapi GIDC and beyond.";
+
+/**
  * Bundled fallback SaharaTyre Vapi shop details.
  * Overridable at build time via EXPO_PUBLIC_SHOP_* and dynamically at runtime
  * via `GET /api/shop/config`.
@@ -216,5 +222,52 @@ export function getShopOpenStatus(
     isOpen: false,
     label: `Closed · Opens ${nextOpenLabel}`,
     reason: "outside_hours",
+  };
+}
+
+export interface TodayHoursSummary {
+  rangeLabel: string;
+  isClosed: boolean;
+  holidayLabel?: string;
+}
+
+export function getTodayHoursSummary(
+  now: Date = new Date(),
+  openingHours: ShopOpeningHours = DEFAULT_SHOP_CONFIG.openingHours
+): TodayHoursSummary {
+  const { monSat, sunday, holidayOverrides } = openingHours;
+  const { dayOfWeek, isoDate } = getKolkataDateParts(
+    now,
+    openingHours.timeZone || "Asia/Kolkata"
+  );
+
+  const holiday = holidayOverrides?.find((item) => item.date === isoDate);
+  if (holiday?.isClosed) {
+    return {
+      rangeLabel: holiday.label ? `Closed · ${holiday.label}` : "Closed",
+      isClosed: true,
+      holidayLabel: holiday.label,
+    };
+  }
+
+  const todaySchedule = dayOfWeek === 0 ? sunday : monSat;
+  if (holiday?.openLabel && holiday?.closeLabel) {
+    return {
+      rangeLabel: `${holiday.openLabel} – ${holiday.closeLabel}`,
+      isClosed: false,
+      holidayLabel: holiday.label,
+    };
+  }
+
+  if (todaySchedule.isClosed) {
+    return {
+      rangeLabel: "Closed",
+      isClosed: true,
+    };
+  }
+
+  return {
+    rangeLabel: todaySchedule.rangeLabel,
+    isClosed: false,
   };
 }
