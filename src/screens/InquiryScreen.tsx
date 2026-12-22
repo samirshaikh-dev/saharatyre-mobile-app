@@ -252,7 +252,8 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
     haptics.success();
     setHandoffSuccess(true);
 
-    const freeFittingApplied = totals.qualifiesForFreeFitting;
+    const freeFittingApplied =
+      nextDetails.fulfillment === "shop" && totals.qualifiesForFreeFitting;
     const idempotencyKey = createIdempotencyKey();
     const minDelayMs = motionEnabled ? motion.duration.handoff : 0;
 
@@ -272,6 +273,7 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
 
       const opened = await openWhatsAppInquiry({
         items,
+        fulfillment: nextDetails.fulfillment,
         area: nextDetails.area,
         address: nextDetails.address,
         name: nextDetails.name,
@@ -649,6 +651,8 @@ export function InquiryScreen({ isTabScreen = true }: InquiryScreenProps) {
           <OrderDetailsSheet
             visible={detailsSheetOpen}
             initialDetails={customerDetails}
+            tyreCountLabel={tyreCountLabel}
+            qualifiesForFreeFitting={totals.qualifiesForFreeFitting}
             summaryLabel={sheetSummaryLabel}
             ctaLabel={ctaLabel}
             onClose={() => setDetailsSheetOpen(false)}

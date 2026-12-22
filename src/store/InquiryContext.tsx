@@ -32,6 +32,7 @@ import {
 } from "@/utils/whatsapp";
 
 const DEFAULT_CUSTOMER_DETAILS: CustomerOrderDetails = {
+  fulfillment: "shop",
   area: null,
   address: "",
   name: "",

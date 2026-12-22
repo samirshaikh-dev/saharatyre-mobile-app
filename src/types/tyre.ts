@@ -11,7 +11,10 @@ export type VapiArea = string;
 
 export type PaymentMethod = "cash" | "upi";
 
+export type FulfillmentMode = "shop" | "deliver";
+
 export interface CustomerOrderDetails {
+  fulfillment: FulfillmentMode;
   area: VapiArea | null;
   address: string;
   name: string;

@@ -4,6 +4,7 @@ import {
   FREE_FITTING_TYRE_THRESHOLD,
 } from "../constants/shop";
 import type {
+  FulfillmentMode,
   InquiryItem,
   PaymentMethod,
   ShopPerksConfig,
@@ -101,6 +102,7 @@ export function calculateInquiryTotals(
 
 export interface BuildInquiryMessageParams {
   items: InquiryItem[];
+  fulfillment?: FulfillmentMode;
   area: VapiArea | null;
   address?: string;
   name?: string;
@@ -118,6 +120,7 @@ export interface BuildInquiryMessageParams {
  */
 export function formatWhatsAppInquiryMessage({
   items,
+  fulfillment = "shop",
   area,
   address,
   name,
@@ -161,9 +164,17 @@ export function formatWhatsAppInquiryMessage({
   }
 
   const fittingApplied = Boolean(
-    freeFittingAtShop && totals.qualifiesForFreeFitting
+    fulfillment === "shop" && freeFittingAtShop && totals.qualifiesForFreeFitting
   );
-  lines.push(`Free fitting at shop: ${fittingApplied ? "Yes" : "No"}`);
+  if (fulfillment === "shop") {
+    lines.push(
+      fittingApplied
+        ? "Service: Fit at shop (Free fitting)"
+        : "Service: Fit at shop"
+    );
+  } else {
+    lines.push("Service: Deliver in Vapi");
+  }
 
   if (paymentMethod) {
     lines.push(`Payment: ${paymentMethod === "upi" ? "UPI" : "Cash"}`);
@@ -174,17 +185,19 @@ export function formatWhatsAppInquiryMessage({
     lines.push(`Name: ${trimmedName}`);
   }
 
-  const trimmedAddress = address?.trim() ?? "";
-  const areaSuffix = area && area !== "Other" ? area : "";
-  const fullAddress =
-    trimmedAddress && areaSuffix
-      ? trimmedAddress.toLowerCase().includes(areaSuffix.toLowerCase())
-        ? trimmedAddress
-        : `${trimmedAddress}, ${areaSuffix}`
-      : trimmedAddress || areaSuffix;
+  if (fulfillment === "deliver") {
+    const trimmedAddress = address?.trim() ?? "";
+    const areaSuffix = area && area !== "Other" ? area : "";
+    const fullAddress =
+      trimmedAddress && areaSuffix
+        ? trimmedAddress.toLowerCase().includes(areaSuffix.toLowerCase())
+          ? trimmedAddress
+          : `${trimmedAddress}, ${areaSuffix}`
+        : trimmedAddress || areaSuffix;
 
-  if (fullAddress) {
-    lines.push(`Address: ${fullAddress}`);
+    if (fullAddress) {
+      lines.push(`Address: ${fullAddress}`);
+    }
   }
 
   return lines.join("\n");

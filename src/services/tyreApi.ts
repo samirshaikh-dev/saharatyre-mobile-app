@@ -373,7 +373,11 @@ export async function getSavedCustomerDetails(): Promise<CustomerOrderDetails | 
         ? parsed.paymentMethod
         : null;
 
+    const fulfillment: CustomerOrderDetails["fulfillment"] =
+      parsed.fulfillment === "deliver" ? "deliver" : "shop";
+
     return {
+      fulfillment,
       area,
       address: typeof parsed.address === "string" ? parsed.address : "",
       name: typeof parsed.name === "string" ? parsed.name : "",

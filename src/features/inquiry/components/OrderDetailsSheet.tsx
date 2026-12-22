@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import Animated, {
@@ -35,6 +36,7 @@ import {
 } from "@/theme";
 import type {
   CustomerOrderDetails,
+  FulfillmentMode,
   PaymentMethod,
   VapiArea,
 } from "@/types/tyre";
@@ -44,6 +46,8 @@ const MIN_ADDRESS_LENGTH = 10;
 interface OrderDetailsSheetProps {
   visible: boolean;
   initialDetails: CustomerOrderDetails;
+  tyreCountLabel: string;
+  qualifiesForFreeFitting: boolean;
   summaryLabel: string;
   ctaLabel: string;
   onClose: () => void;
@@ -87,6 +91,7 @@ function AreaChip({ area, selected, onPress }: AreaChipProps) {
   return (
     <PressableScale
       onPress={onPress}
+      haptic="light"
       accessibilityRole="button"
       accessibilityState={{ selected }}
       accessibilityLabel={`Area ${area}`}
@@ -106,14 +111,14 @@ function AreaChip({ area, selected, onPress }: AreaChipProps) {
   );
 }
 
-interface PaymentTileProps {
+interface ChoiceTileProps {
   label: string;
   icon: AppIconName;
   selected: boolean;
   onPress: () => void;
 }
 
-function PaymentTile({ label, icon, selected, onPress }: PaymentTileProps) {
+function ChoiceTile({ label, icon, selected, onPress }: ChoiceTileProps) {
   const { colors } = useTheme();
   const motionEnabled = useMotionEnabled();
   const progress = useSharedValue(selected ? 1 : 0);
@@ -132,7 +137,7 @@ function PaymentTile({ label, icon, selected, onPress }: PaymentTileProps) {
     backgroundColor: interpolateColor(
       progress.value,
       [0, 1],
-      [colors.surface, colors.accentSoft]
+      [colors.surface, colors.primary]
     ),
     borderColor: interpolateColor(
       progress.value,
@@ -144,50 +149,33 @@ function PaymentTile({ label, icon, selected, onPress }: PaymentTileProps) {
   return (
     <PressableScale
       onPress={onPress}
+      haptic="light"
       accessibilityRole="radio"
       accessibilityState={{ selected }}
       accessibilityLabel={label}
-      style={styles.paymentTileWrap}
+      style={styles.choiceTileWrap}
     >
-      <Animated.View
-        style={[
-          styles.paymentTile,
-          selected ? styles.tileFlat : styles.tileRaised,
-          { shadowColor: colors.neumorphicShadow },
-          tileAnimStyle,
-        ]}
-      >
-        <View style={styles.paymentLeft}>
+      <Animated.View style={[styles.choiceTile, tileAnimStyle]}>
+        <View style={styles.choiceLeft}>
           <AppIcon
             name={icon}
-            size={22}
-            color={selected ? colors.primary : colors.textMuted}
+            size={20}
+            color={selected ? colors.onPrimary : colors.textMuted}
           />
           <Text
             style={[
               typography.bodyMedium,
-              styles.paymentLabel,
-              { color: colors.text },
+              styles.choiceLabel,
+              { color: selected ? colors.onPrimary : colors.text },
             ]}
             numberOfLines={1}
           >
             {label}
           </Text>
         </View>
-
-        <View
-          style={[
-            styles.radioCircle,
-            {
-              backgroundColor: selected ? colors.primary : "transparent",
-              borderColor: selected ? colors.primary : colors.border,
-            },
-          ]}
-        >
-          {selected ? (
-            <AppIcon name="check" size={14} color={colors.onPrimary} />
-          ) : null}
-        </View>
+        {selected ? (
+          <AppIcon name="check" size={18} color={colors.onPrimary} />
+        ) : null}
       </Animated.View>
     </PressableScale>
   );
@@ -196,6 +184,8 @@ function PaymentTile({ label, icon, selected, onPress }: PaymentTileProps) {
 export function OrderDetailsSheet({
   visible,
   initialDetails,
+  tyreCountLabel,
+  qualifiesForFreeFitting,
   summaryLabel,
   ctaLabel,
   onClose,
@@ -205,6 +195,8 @@ export function OrderDetailsSheet({
   return (
     <OrderDetailsSheetInner
       initialDetails={initialDetails}
+      tyreCountLabel={tyreCountLabel}
+      qualifiesForFreeFitting={qualifiesForFreeFitting}
       summaryLabel={summaryLabel}
       ctaLabel={ctaLabel}
       onClose={onClose}
@@ -215,6 +207,8 @@ export function OrderDetailsSheet({
 
 function OrderDetailsSheetInner({
   initialDetails,
+  tyreCountLabel,
+  qualifiesForFreeFitting,
   summaryLabel,
   ctaLabel,
   onClose,
@@ -224,8 +218,12 @@ function OrderDetailsSheetInner({
   const { shopConfig } = useShopConfig();
   const motionEnabled = useMotionEnabled();
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const serviceAreas = shopConfig.serviceAreas;
 
+  const [fulfillment, setFulfillment] = useState<FulfillmentMode>(
+    initialDetails.fulfillment ?? "shop"
+  );
   const [area, setArea] = useState<VapiArea | null>(initialDetails.area);
   const [address, setAddress] = useState(initialDetails.address);
   const [name, setName] = useState(initialDetails.name);
@@ -236,10 +234,12 @@ function OrderDetailsSheetInner({
   const [addressFocused, setAddressFocused] = useState(false);
   const [nameFocused, setNameFocused] = useState(false);
 
+  const isDeliver = fulfillment === "deliver";
+  const showFreeFittingBadge = !isDeliver && qualifiesForFreeFitting;
   const trimmedAddress = address.trim();
   const addressError =
-    attemptedSubmit && trimmedAddress.length < MIN_ADDRESS_LENGTH
-      ? "Please add your full address (house/shop no. and landmark)."
+    attemptedSubmit && isDeliver && trimmedAddress.length < MIN_ADDRESS_LENGTH
+      ? "Please enter your house/shop no. and landmark."
       : null;
   const paymentError =
     attemptedSubmit && !paymentMethod
@@ -248,16 +248,22 @@ function OrderDetailsSheetInner({
 
   const handleSubmit = () => {
     setAttemptedSubmit(true);
-    if (trimmedAddress.length < MIN_ADDRESS_LENGTH || !paymentMethod) {
+    if (isDeliver && trimmedAddress.length < MIN_ADDRESS_LENGTH) {
+      return;
+    }
+    if (!paymentMethod) {
       return;
     }
     onConfirm({
-      area,
-      address: trimmedAddress,
+      fulfillment,
+      area: isDeliver ? area : initialDetails.area,
+      address: isDeliver ? trimmedAddress : initialDetails.address,
       name: name.trim(),
       paymentMethod,
     });
   };
+
+  const sheetMaxHeight = Math.round(windowHeight * 0.92);
 
   return (
     <Modal
@@ -290,9 +296,9 @@ function OrderDetailsSheetInner({
             style={[
               styles.sheet,
               {
+                maxHeight: sheetMaxHeight,
                 backgroundColor: colors.surfaceScrim,
                 borderTopColor: colors.border,
-                paddingBottom: Math.max(insets.bottom, spacing.md),
               },
             ]}
           >
@@ -309,16 +315,32 @@ function OrderDetailsSheetInner({
                 <Text style={[typography.title, { color: colors.text }]}>
                   Almost done
                 </Text>
-                <Text
-                  style={[
-                    typography.caption,
-                    tabularNums,
-                    styles.summaryText,
-                    { color: colors.textSecondary },
-                  ]}
-                >
-                  {summaryLabel}
-                </Text>
+                {showFreeFittingBadge ? (
+                  <Text
+                    style={[
+                      typography.caption,
+                      tabularNums,
+                      styles.summaryText,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    {tyreCountLabel} ·{" "}
+                    <Text style={{ color: colors.success, fontWeight: "700" }}>
+                      Free fitting {"\u2713"}
+                    </Text>
+                  </Text>
+                ) : (
+                  <Text
+                    style={[
+                      typography.caption,
+                      tabularNums,
+                      styles.summaryText,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    {summaryLabel}
+                  </Text>
+                )}
               </View>
               <PressableScale
                 onPress={onClose}
@@ -333,73 +355,94 @@ function OrderDetailsSheetInner({
               </PressableScale>
             </View>
 
+            {/* Scrollable Body (always scrolls cleanly above the docked CTA) */}
             <ScrollView
+              style={styles.scrollView}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={styles.scrollContent}
             >
-              {/* Area Chips */}
-              <View style={styles.fieldGroup}>
-                <Text
-                  style={[
-                    typography.bodyMedium,
-                    styles.sectionLabel,
-                    { color: colors.text },
-                  ]}
-                >
-                  Where should we reach you?
-                </Text>
-                <View style={styles.chipsRow}>
-                  {serviceAreas.map((option) => (
-                    <AreaChip
-                      key={option}
-                      area={option}
-                      selected={area === option}
-                      onPress={() =>
-                        setArea((prev) => (prev === option ? null : option))
-                      }
-                    />
-                  ))}
-                </View>
+              {/* Fit at shop vs Deliver */}
+              <View style={styles.choiceRow}>
+                <ChoiceTile
+                  label="Fit at shop"
+                  icon="wrench-outline"
+                  selected={fulfillment === "shop"}
+                  onPress={() => setFulfillment("shop")}
+                />
+                <ChoiceTile
+                  label="Deliver"
+                  icon="moped"
+                  selected={fulfillment === "deliver"}
+                  onPress={() => setFulfillment("deliver")}
+                />
               </View>
 
-              {/* Multiline Address Input */}
-              <View style={styles.fieldGroup}>
-                <TextInput
-                  value={address}
-                  onChangeText={setAddress}
-                  onFocus={() => setAddressFocused(true)}
-                  onBlur={() => setAddressFocused(false)}
-                  placeholder="House / shop no., building, road, landmark"
-                  placeholderTextColor={colors.textMuted}
-                  multiline
-                  numberOfLines={3}
-                  maxLength={500}
-                  textAlignVertical="top"
-                  accessibilityLabel="Full address"
-                  style={[
-                    styles.multilineInput,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: addressError
-                        ? colors.danger
-                        : addressFocused
-                          ? colors.primary
-                          : colors.border,
-                      color: colors.text,
-                    },
-                  ]}
-                />
-                <Text style={[typography.caption, { color: colors.textMuted }]}>
-                  e.g. 12, Shreeji Society, near Chala Circle
-                </Text>
-                {addressError ? (
-                  <Text style={[typography.caption, { color: colors.danger }]}>
-                    {addressError}
-                  </Text>
-                ) : null}
-                {/* TODO: Add optional "Share my location" Google Maps link button once expo-location is installed. */}
-              </View>
+              {/* Delivery-only: Area chips + compact single address box */}
+              {isDeliver ? (
+                <>
+                  <View style={styles.fieldGroup}>
+                    <Text
+                      style={[
+                        typography.bodyMedium,
+                        styles.sectionLabel,
+                        { color: colors.text },
+                      ]}
+                    >
+                      Your area
+                    </Text>
+                    <View style={styles.chipsRow}>
+                      {serviceAreas.map((option) => (
+                        <AreaChip
+                          key={option}
+                          area={option}
+                          selected={area === option}
+                          onPress={() =>
+                            setArea((prev) =>
+                              prev === option ? null : option
+                            )
+                          }
+                        />
+                      ))}
+                    </View>
+                  </View>
+
+                  <View style={styles.fieldGroup}>
+                    <TextInput
+                      value={address}
+                      onChangeText={setAddress}
+                      onFocus={() => setAddressFocused(true)}
+                      onBlur={() => setAddressFocused(false)}
+                      placeholder="House no., landmark"
+                      placeholderTextColor={colors.textMuted}
+                      multiline
+                      numberOfLines={2}
+                      maxLength={500}
+                      textAlignVertical="top"
+                      accessibilityLabel="House number and landmark"
+                      style={[
+                        styles.addressInput,
+                        {
+                          backgroundColor: colors.surface,
+                          borderColor: addressError
+                            ? colors.danger
+                            : addressFocused
+                              ? colors.primary
+                              : colors.border,
+                          color: colors.text,
+                        },
+                      ]}
+                    />
+                    {addressError ? (
+                      <Text
+                        style={[typography.caption, { color: colors.danger }]}
+                      >
+                        {addressError}
+                      </Text>
+                    ) : null}
+                  </View>
+                </>
+              ) : null}
 
               {/* Optional Name Input */}
               <View style={styles.fieldGroup}>
@@ -425,7 +468,7 @@ function OrderDetailsSheetInner({
                 />
               </View>
 
-              {/* Payment Preference Radio Tiles */}
+              {/* Pay by: whole-tappable terracotta tiles */}
               <View style={styles.fieldGroup}>
                 <Text
                   style={[
@@ -434,25 +477,22 @@ function OrderDetailsSheetInner({
                     { color: colors.text },
                   ]}
                 >
-                  How will you pay?
+                  Pay by
                 </Text>
-                <View style={styles.paymentRow}>
-                  <PaymentTile
-                    label="Pay by Cash"
+                <View style={styles.choiceRow}>
+                  <ChoiceTile
+                    label="Cash"
                     icon="cash"
                     selected={paymentMethod === "cash"}
                     onPress={() => setPaymentMethod("cash")}
                   />
-                  <PaymentTile
-                    label="Pay by UPI"
+                  <ChoiceTile
+                    label="UPI"
                     icon="qrcode-scan"
                     selected={paymentMethod === "upi"}
                     onPress={() => setPaymentMethod("upi")}
                   />
                 </View>
-                <Text style={[typography.caption, { color: colors.textMuted }]}>
-                  Preference only — pay directly at the shop or on delivery.
-                </Text>
                 {paymentError ? (
                   <Text style={[typography.caption, { color: colors.danger }]}>
                     {paymentError}
@@ -461,8 +501,16 @@ function OrderDetailsSheetInner({
               </View>
             </ScrollView>
 
-            {/* Primary WhatsApp CTA */}
-            <View style={[styles.footer, { borderTopColor: colors.border }]}>
+            {/* Fixed Primary WhatsApp CTA Footer */}
+            <View
+              style={[
+                styles.footer,
+                {
+                  borderTopColor: colors.border,
+                  paddingBottom: Math.max(insets.bottom, spacing.md),
+                },
+              ]}
+            >
               <PrimaryButton
                 variant="whatsapp"
                 icon="whatsapp"
@@ -483,6 +531,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   keyboardWrap: {
+    flex: 1,
     width: "100%",
     justifyContent: "flex-end",
   },
@@ -490,8 +539,8 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.lg,
     borderTopRightRadius: radius.lg,
     borderTopWidth: 1,
-    maxHeight: "90%",
     paddingHorizontal: spacing.md,
+    flexShrink: 1,
     ...Platform.select({
       web: {
         backdropFilter: "blur(16px)",
@@ -528,15 +577,49 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  scrollView: {
+    flexShrink: 1,
+  },
   scrollContent: {
     gap: spacing.md,
     paddingBottom: spacing.md,
   },
   fieldGroup: {
-    gap: spacing.xs + 4,
+    gap: spacing.sm,
   },
   sectionLabel: {
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: "700",
+  },
+  choiceRow: {
+    flexDirection: "row",
+    gap: spacing.sm + 2,
+  },
+  choiceTileWrap: {
+    flex: 1,
+  },
+  choiceTile: {
+    minHeight: touchTarget.minIcon + 4,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: spacing.sm + 2,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.xs + 2,
+  },
+  choiceLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs + 2,
+    flexShrink: 1,
+  },
+  choiceLabel: {
+    fontWeight: "700",
+    fontSize: 15,
+    flexShrink: 1,
   },
   chipsRow: {
     flexDirection: "row",
@@ -555,12 +638,12 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     fontSize: 14,
   },
-  multilineInput: {
-    minHeight: 88,
+  addressInput: {
+    minHeight: 60,
     borderRadius: radius.md,
     borderWidth: 1.5,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 4,
+    paddingVertical: spacing.sm + 2,
     fontSize: 15,
     lineHeight: 21,
   },
@@ -573,67 +656,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 20,
   },
-  paymentRow: {
-    flexDirection: "row",
-    gap: spacing.sm + 2,
-  },
-  paymentTileWrap: {
-    flex: 1,
-  },
-  paymentTile: {
-    minHeight: 58,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    paddingHorizontal: spacing.sm + 4,
-    paddingVertical: spacing.sm + 2,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.xs + 2,
-  },
-  tileRaised: {
-    ...Platform.select({
-      ios: {
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.16,
-        shadowRadius: 6,
-      },
-      android: {
-        elevation: 2,
-      },
-    }),
-  },
-  tileFlat: {
-    ...Platform.select({
-      ios: {
-        shadowOpacity: 0,
-      },
-      android: {
-        elevation: 0,
-      },
-    }),
-  },
-  paymentLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs + 2,
-    flexShrink: 1,
-  },
-  paymentLabel: {
-    fontWeight: "700",
-    fontSize: 14,
-    flexShrink: 1,
-  },
-  radioCircle: {
-    width: 22,
-    height: 22,
-    borderRadius: radius.full,
-    borderWidth: 1.5,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   footer: {
-    borderTopWidth: 1,
-    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: spacing.sm + 4,
   },
 });

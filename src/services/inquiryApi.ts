@@ -123,14 +123,18 @@ export async function createBagInquiry({
     return null;
   }
 
+  const isShopVisit = customer.fulfillment === "shop";
   const trimmedAddress = customer.address.trim();
-  if (trimmedAddress.length < 10) return null;
+  if (!isShopVisit && trimmedAddress.length < 10) return null;
 
   const trimmedName = customer.name.trim().slice(0, 100);
   const validArea =
-    customer.area && allowedServiceAreas.includes(customer.area)
+    !isShopVisit && customer.area && allowedServiceAreas.includes(customer.area)
       ? customer.area
       : null;
+  const resolvedAddress = isShopVisit
+    ? "Fit at Vapi shop"
+    : trimmedAddress.slice(0, 500);
 
   try {
     const payload = {
@@ -143,7 +147,7 @@ export async function createBagInquiry({
       customer: {
         name: trimmedName || null,
         area: validArea,
-        address: trimmedAddress.slice(0, 500),
+        address: resolvedAddress,
         paymentMethod: customer.paymentMethod,
       },
       clientMeta: getClientMeta(),
