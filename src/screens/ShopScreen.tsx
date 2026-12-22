@@ -28,7 +28,6 @@ import {
 import { ShopScreenSkeleton } from "@/features/shop/components/ShopScreenSkeleton";
 import { useTheme } from "@/hooks";
 import { hasApiBaseUrl } from "@/services/api/client";
-import { logQuoteInquiry } from "@/services/inquiryApi";
 import { fetchShopStatus } from "@/services/shopApi";
 import { useShopConfig } from "@/store";
 import { useOptionalScrollTabBar } from "@/store/ScrollTabBarContext";
@@ -82,75 +81,6 @@ function formatAddressLines(address: string): FormattedAddressLines {
   };
 }
 
-function TyreSidewallIllustration() {
-  const { colors } = useTheme();
-
-  return (
-    <View
-      style={[
-        styles.sidewallBox,
-        {
-          backgroundColor: colors.backgroundSubtle,
-          borderColor: colors.border,
-        },
-      ]}
-      accessible
-      accessibilityLabel="Illustration of a tyre sidewall showing the highlighted size text 90/90-12"
-    >
-      <View
-        style={[
-          styles.tyreOuterRing,
-          {
-            backgroundColor: colors.text,
-            borderColor: colors.border,
-          },
-        ]}
-      >
-        <View
-          style={[
-            styles.tyreSidewall,
-            {
-              borderColor: colors.textMuted,
-            },
-          ]}
-        >
-          <View
-            style={[
-              styles.sizeHighlightPill,
-              {
-                backgroundColor: colors.primary,
-                borderColor: colors.surface,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.sizeHighlightText,
-                tabularNums,
-                { color: colors.onPrimary },
-              ]}
-            >
-              90/90-12
-            </Text>
-          </View>
-
-          <View
-            style={[
-              styles.tyreRim,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-              },
-            ]}
-          >
-            <AppIcon name="tire" size={14} color={colors.textMuted} />
-          </View>
-        </View>
-      </View>
-    </View>
-  );
-}
-
 export function ShopScreen() {
   const { colors } = useTheme();
   const {
@@ -187,15 +117,6 @@ export function ShopScreen() {
     () => formatAddressLines(shopConfig.address),
     [shopConfig.address]
   );
-
-  const trustChips = useMemo(() => {
-    const chips = ["18+ Years", "Vapi GIDC"];
-    const freeThreshold = shopConfig.perks.freeFittingTyreThreshold;
-    if (freeThreshold && freeThreshold > 0) {
-      chips.push(`Free fitting (${freeThreshold}+ tyres)`);
-    }
-    return chips;
-  }, [shopConfig.perks.freeFittingTyreThreshold]);
 
   useFocusEffect(
     useCallback(() => {
@@ -254,20 +175,6 @@ export function ShopScreen() {
     void openExternal(
       `https://wa.me/${shopConfig.whatsappDigits}?text=${greeting}`,
       `Could not open WhatsApp. Message ${shopConfig.displayPhone}.`
-    );
-  };
-
-  const handleSendSizePhoto = () => {
-    logQuoteInquiry({
-      type: "size_help",
-      sourceScreen: "shop_screen",
-    });
-    const message = encodeURIComponent(
-      `Hi ${shopConfig.name} Vapi, I couldn't find my tyre size. I'm sending a photo of my tyre sidewall — please help check the right tyre and price.`
-    );
-    void openExternal(
-      `https://wa.me/${shopConfig.whatsappDigits}?text=${message}`,
-      `Could not open WhatsApp. Send your tyre photo to ${shopConfig.displayPhone}.`
     );
   };
 
@@ -388,31 +295,6 @@ export function ShopScreen() {
             >
               {SHOP_DESCRIPTION}
             </Text>
-
-            <View style={styles.trustChipsRow}>
-              {trustChips.map((chip) => (
-                <View
-                  key={chip}
-                  style={[
-                    styles.trustChip,
-                    {
-                      backgroundColor: colors.backgroundSubtle,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      typography.caption,
-                      styles.trustChipText,
-                      { color: colors.textSecondary },
-                    ]}
-                  >
-                    {chip}
-                  </Text>
-                </View>
-              ))}
-            </View>
 
             {/* Live Open / Closed Status Pill */}
             <View style={styles.heroStatusWrap}>
@@ -912,68 +794,6 @@ export function ShopScreen() {
             </View>
           </View>
 
-          {/* Lighter "Can't find your size?" Photo Helper Card */}
-          <View
-            style={[
-              styles.sizeHelperCard,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-              },
-            ]}
-          >
-            <View style={styles.sizeHelperTop}>
-              <TyreSidewallIllustration />
-              <View style={styles.sizeHelperCopy}>
-                <Text
-                  style={[
-                    typography.bodyMedium,
-                    styles.sizeHelperHeading,
-                    { color: colors.text },
-                  ]}
-                >
-                  Can&apos;t find your size?
-                </Text>
-                <Text
-                  style={[
-                    styles.sizeHelperBody,
-                    { color: colors.textMuted },
-                  ]}
-                >
-                  Snap the numbers printed on your tyre sidewall — we&apos;ll
-                  match it on WhatsApp.
-                </Text>
-              </View>
-            </View>
-
-            <PressableScale
-              onPress={handleSendSizePhoto}
-              accessibilityRole="button"
-              accessibilityLabel="Send a photo on WhatsApp to check tyre size"
-              style={[
-                styles.outlinedWhatsappBtn,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.whatsapp,
-                },
-              ]}
-            >
-              <AppIcon
-                name="camera-outline"
-                size={20}
-                color={colors.whatsapp}
-              />
-              <Text
-                style={[
-                  styles.outlinedWhatsappLabel,
-                  { color: colors.whatsapp },
-                ]}
-              >
-                Send a photo on WhatsApp
-              </Text>
-            </PressableScale>
-          </View>
-
           {/* Footer: Spread the word */}
           <View style={styles.footerSection}>
             <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
@@ -1082,22 +902,6 @@ const styles = StyleSheet.create({
   heroDescription: {
     textAlign: "center",
     maxWidth: 340,
-  },
-  trustChipsRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: spacing.xs + 2,
-    marginTop: 2,
-  },
-  trustChip: {
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 4,
-    borderRadius: radius.full,
-    borderWidth: 1,
-  },
-  trustChipText: {
-    fontWeight: "600",
   },
   heroStatusWrap: {
     marginTop: spacing.xs,
@@ -1285,94 +1089,6 @@ const styles = StyleSheet.create({
   visitActionLabel: {
     fontSize: 14,
     fontWeight: "700",
-  },
-  sizeHelperCard: {
-    borderRadius: radius.md,
-    borderWidth: 1,
-    padding: spacing.md,
-    gap: spacing.sm + 4,
-  },
-  sizeHelperTop: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm + 4,
-  },
-  sizeHelperCopy: {
-    flex: 1,
-    gap: 3,
-  },
-  sizeHelperHeading: {
-    fontWeight: "700",
-    fontSize: 16,
-    lineHeight: 21,
-  },
-  sizeHelperBody: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: "400",
-  },
-  outlinedWhatsappBtn: {
-    minHeight: touchTarget.minIcon,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    paddingHorizontal: spacing.md,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-  },
-  outlinedWhatsappLabel: {
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: "700",
-  },
-  sidewallBox: {
-    width: 66,
-    height: 66,
-    borderRadius: radius.sm + 2,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  tyreOuterRing: {
-    width: 54,
-    height: 54,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  tyreSidewall: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sizeHighlightPill: {
-    position: "absolute",
-    top: -6,
-    paddingHorizontal: 5,
-    paddingVertical: 1.5,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    zIndex: 2,
-  },
-  sizeHighlightText: {
-    fontSize: 8.5,
-    lineHeight: 10,
-    fontWeight: "800",
-    letterSpacing: 0.1,
-  },
-  tyreRim: {
-    width: 24,
-    height: 24,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
   },
   footerSection: {
     gap: spacing.sm,

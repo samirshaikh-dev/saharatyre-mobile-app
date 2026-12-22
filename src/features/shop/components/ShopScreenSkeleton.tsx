@@ -121,42 +121,6 @@ function ShopScreenSkeletonComponent({
         </View>
       </View>
 
-      {/* Lighter size-helper card skeleton */}
-      <View
-        style={[
-          styles.card,
-          {
-            backgroundColor: colors.surface,
-            borderColor: colors.border,
-          },
-        ]}
-      >
-        <View style={styles.sizeHelperTop}>
-          <SkeletonBlock
-            shimmerStyle={shimmerStyle}
-            style={styles.sidewallBox}
-          />
-          <View style={styles.sizeHelperCopy}>
-            <SkeletonBlock
-              shimmerStyle={shimmerStyle}
-              style={styles.headingBar}
-            />
-            <SkeletonBlock
-              shimmerStyle={shimmerStyle}
-              style={styles.bodyLineFull}
-            />
-            <SkeletonBlock
-              shimmerStyle={shimmerStyle}
-              style={styles.bodyLineShort}
-            />
-          </View>
-        </View>
-        <SkeletonBlock
-          shimmerStyle={shimmerStyle}
-          style={styles.outlinedBtnBar}
-        />
-      </View>
-
       {/* Spread the word footer buttons */}
       <View style={styles.utilityRow}>
         <SkeletonBlock
@@ -239,30 +203,6 @@ const styles = StyleSheet.create({
     width: 112,
     height: 15,
     borderRadius: 6,
-  },
-  sizeHelperTop: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm + 4,
-  },
-  sidewallBox: {
-    width: 66,
-    height: 66,
-    borderRadius: radius.sm + 2,
-  },
-  sizeHelperCopy: {
-    flex: 1,
-    gap: 6,
-  },
-  headingBar: {
-    height: 17,
-    width: "68%",
-    borderRadius: 6,
-  },
-  outlinedBtnBar: {
-    height: touchTarget.minIcon,
-    borderRadius: radius.md,
-    width: "100%",
   },
   infoRow: {
     flexDirection: "row",
