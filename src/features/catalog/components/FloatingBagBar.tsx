@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { PressableScale } from "@/components/ui/PressableScale";
 import { useMotionEnabled, useTheme } from "@/hooks";
+import { useShopConfig } from "@/store";
 import { useOptionalScrollTabBar } from "@/store/ScrollTabBarContext";
 import {
   motion,
@@ -46,6 +47,7 @@ export function FloatingBagBar({
   onHeightChange,
 }: FloatingBagBarProps) {
   const { colors } = useTheme();
+  const { shopConfig } = useShopConfig();
   const motionEnabled = useMotionEnabled();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
@@ -72,6 +74,13 @@ export function FloatingBagBar({
 
   const isOnBagRoute = pathname === "/bag" || pathname.endsWith("/bag");
   if (totals.totalTyres === 0 || isOnBagRoute) return null;
+
+  const rawThreshold = shopConfig.perks.freeFittingTyreThreshold;
+  const threshold =
+    typeof rawThreshold === "number" && rawThreshold > 0 ? rawThreshold : 0;
+  const remainingForFreeFitting = Math.max(0, threshold - totals.totalTyres);
+  const isFreeFittingUnlocked =
+    threshold > 0 && totals.totalTyres >= threshold;
 
   const tyreCountLabel = `${totals.totalTyres} ${
     totals.totalTyres === 1 ? "tyre" : "tyres"
@@ -119,6 +128,42 @@ export function FloatingBagBar({
           },
         ]}
       >
+        {threshold > 0 ? (
+          <View
+            accessibilityLiveRegion="polite"
+            style={[
+              styles.nudgeStrip,
+              {
+                backgroundColor: isFreeFittingUnlocked
+                  ? colors.successSoft
+                  : colors.accentSoft,
+              },
+            ]}
+          >
+            <AppIcon
+              name="wrench-outline"
+              size={15}
+              color={isFreeFittingUnlocked ? colors.success : colors.primaryText}
+            />
+            <Text
+              style={[
+                styles.nudgeText,
+                tabularNums,
+                {
+                  color: isFreeFittingUnlocked
+                    ? colors.success
+                    : colors.primaryText,
+                },
+              ]}
+              numberOfLines={1}
+            >
+              {isFreeFittingUnlocked
+                ? "Free fitting added ✓"
+                : `Add ${remainingForFreeFitting} more for free fitting`}
+            </Text>
+          </View>
+        ) : null}
+
         <PressableScale
           onPress={onPressReview}
           haptic="light"
@@ -200,6 +245,19 @@ const styles = StyleSheet.create({
   },
   barOuter: {
     borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  nudgeStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: screenPadding.compact,
+    paddingVertical: 7,
+  },
+  nudgeText: {
+    fontSize: 13,
+    lineHeight: 17,
+    fontWeight: "700",
+    flexShrink: 1,
   },
   barRow: {
     flexDirection: "row",
